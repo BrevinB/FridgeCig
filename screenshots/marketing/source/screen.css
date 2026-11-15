@@ -1,0 +1,10 @@
+/* A real app capture in a phone frame. Captures (1206x2622) live in
+   ../captures/latest/<name>.png — from a weekly plan folder that's
+   ../../captures/latest/<name>.png. Usage:
+   <div class="phone-shot" style="left:250px;top:430px;width:580px"><img src="../../captures/latest/badges.png"></div>
+  */
+.phone-shot { position:absolute; border-radius:64px; padding:14px; background:#111;
+  box-shadow:0 40px 80px rgba(80,0,8,.45), 0 0 0 3px rgba(255,255,255,.25) inset; overflow:hidden; }
+.phone-shot img { display:block; width:100%; border-radius:52px; }
+/* Bleeding off the bottom edge (common: only the top ~60% of the screen shows) */
+.phone-shot.bleed { border-bottom-left-radius:0; border-bottom-right-radius:0; }

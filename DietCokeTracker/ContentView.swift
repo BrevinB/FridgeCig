@@ -59,6 +59,9 @@ struct ContentView: View {
                 showingPaywallFromDeepLink: $showingPaywallFromDeepLink,
                 showingTodayRecap: $showingTodayRecap
             ))
+            #if DEBUG && targetEnvironment(simulator)
+            .modifier(ScreenshotRigModifier(selectedTab: $selectedTab, showingWhatsNew: $showingWhatsNew))
+            #endif
             .onAppear {
                 store.checkBadges(with: badgeStore)
                 if preferences.shouldShowWhatsNew {
@@ -195,10 +198,19 @@ private struct ContentViewChangeHandlers: ViewModifier {
     @Binding var showingBadgeToast: Bool
     @Binding var showingMilestoneCard: Bool
 
+    /// Marketing captures shouldn't have celebration popups over the screen.
+    private static var isScreenshotRig: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        ScreenshotRigModifier.isActive
+        #else
+        false
+        #endif
+    }
+
     func body(content: Content) -> some View {
         content
             .onChange(of: badgeStore.recentlyUnlocked) { _, newBadge in
-                if newBadge != nil {
+                if newBadge != nil, !Self.isScreenshotRig {
                     showingBadgeToast = true
                     HapticManager.badgeUnlocked()
                     // Review prompt is deferred to toast dismiss so it doesn't
@@ -219,7 +231,7 @@ private struct ContentViewChangeHandlers: ViewModifier {
                 }
             }
             .onChange(of: milestoneService.pendingCard) { _, newCard in
-                if newCard != nil {
+                if newCard != nil, !Self.isScreenshotRig {
                     showingMilestoneCard = true
                 }
             }

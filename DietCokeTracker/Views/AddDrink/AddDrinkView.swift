@@ -31,6 +31,11 @@ struct AddDrinkView: View {
 
     @State private var didApplyLastDrinkDefaults = false
     @State private var showingMoreDetails = false
+    /// Set once the user taps a type or brand themselves. A photo suggestion
+    /// only changes their pick automatically while these are false.
+    @State private var userPickedType = false
+    @State private var userPickedBrand = false
+    @State private var photoSuggestion: PhotoSuggestionState?
     /// Where the user last posted a photo. Global is the starting default;
     /// picking Friends or Only Me once makes that their default.
     @AppStorage("lastPhotoVisibility") private var lastPhotoVisibility: PostVisibility = .public
@@ -72,16 +77,22 @@ struct AddDrinkView: View {
                         brand: effectiveBrand,
                         specialEdition: selectedSpecialEdition,
                         customOunces: useCustomOunces ? Double(customOuncesText) : nil,
-                        rating: selectedRating
+                        rating: selectedRating,
+                        onSuggestion: handlePhotoSuggestion
                     )
 
+                    if let photoSuggestion {
+                        photoSuggestionBanner(photoSuggestion)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+
                     BrandSelectorView(
-                        selectedBrand: $selectedBrand,
+                        selectedBrand: brandSelection,
                         defaultBrand: preferences.defaultBrand
                     )
 
                     DrinkTypesGrid(
-                        selectedType: $selectedType,
+                        selectedType: typeSelection,
                         selectedCategory: $selectedCategory
                     )
 
@@ -168,6 +179,134 @@ struct AddDrinkView: View {
                 Text(validationAlertMessage)
             }
         }
+    }
+
+    // MARK: - Photo suggestion
+
+    private enum PhotoSuggestionState: Equatable {
+        /// Applied automatically; keeps what to restore on Undo.
+        case applied(DrinkPhotoSuggestion, previousType: DrinkType, previousBrand: BeverageBrand?)
+        /// The user already picked, so it's only offered.
+        case offered(DrinkPhotoSuggestion)
+    }
+
+    /// Custom bindings (not .onChange) so only real taps count as the user's
+    /// pick; prefilling from the last drink doesn't.
+    private var typeSelection: Binding<DrinkType> {
+        Binding(
+            get: { selectedType },
+            set: { newValue in
+                selectedType = newValue
+                userPickedType = true
+                withAnimation(.easeInOut(duration: 0.2)) { photoSuggestion = nil }
+            }
+        )
+    }
+
+    private var brandSelection: Binding<BeverageBrand?> {
+        Binding(
+            get: { selectedBrand },
+            set: { newValue in
+                selectedBrand = newValue
+                userPickedBrand = true
+                withAnimation(.easeInOut(duration: 0.2)) { photoSuggestion = nil }
+            }
+        )
+    }
+
+    private func handlePhotoSuggestion(_ suggestion: DrinkPhotoSuggestion?) {
+        guard let suggestion else {
+            // Photo removed or unreadable: keep whatever is selected now.
+            withAnimation(.easeInOut(duration: 0.2)) { photoSuggestion = nil }
+            return
+        }
+
+        // A retake replaces an earlier auto-applied suggestion; undo it first
+        // so the new one compares against the user's own choice.
+        if case .applied(_, let previousType, let previousBrand) = photoSuggestion {
+            setDrink(type: previousType, brand: previousBrand)
+        }
+
+        guard differsFromCurrent(suggestion) else {
+            withAnimation(.easeInOut(duration: 0.2)) { photoSuggestion = nil }
+            return
+        }
+
+        withAnimation(.easeInOut(duration: 0.2)) {
+            if userPickedType {
+                photoSuggestion = .offered(suggestion)
+            } else {
+                photoSuggestion = .applied(suggestion, previousType: selectedType, previousBrand: selectedBrand)
+                apply(suggestion)
+            }
+        }
+    }
+
+    private func differsFromCurrent(_ suggestion: DrinkPhotoSuggestion) -> Bool {
+        if suggestion.type != selectedType { return true }
+        guard !userPickedBrand, let brand = suggestion.brand else { return false }
+        return brand != effectiveBrand
+    }
+
+    private func apply(_ suggestion: DrinkPhotoSuggestion) {
+        let brand = userPickedBrand ? selectedBrand : (suggestion.brand ?? selectedBrand)
+        setDrink(type: suggestion.type, brand: brand)
+    }
+
+    private func setDrink(type: DrinkType, brand: BeverageBrand?) {
+        selectedType = type
+        selectedCategory = type.category
+        // nil means "use my default brand", so store the default as nil.
+        selectedBrand = brand == preferences.defaultBrand ? nil : brand
+    }
+
+    private func suggestionName(_ suggestion: DrinkPhotoSuggestion) -> String {
+        if let brand = suggestion.brand, !userPickedBrand, brand != effectiveBrand {
+            return "\(brand.rawValue) \(suggestion.type.displayName)"
+        }
+        return suggestion.type.displayName
+    }
+
+    private func photoSuggestionBanner(_ state: PhotoSuggestionState) -> some View {
+        let message: String
+        let actionTitle: String
+        switch state {
+        case .applied(let suggestion, _, _):
+            message = "Set to \(suggestion.type.displayName) from your photo"
+            actionTitle = "Undo"
+        case .offered(let suggestion):
+            message = "Your photo looks like a \(suggestionName(suggestion))"
+            actionTitle = "Switch"
+        }
+
+        return HStack(spacing: 10) {
+            Image(systemName: "sparkles")
+                .foregroundColor(effectiveBrand.color)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.subheadline)
+                .foregroundColor(.dietCokeCharcoal)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(actionTitle) {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    switch state {
+                    case .applied(_, let previousType, let previousBrand):
+                        setDrink(type: previousType, brand: previousBrand)
+                    case .offered(let suggestion):
+                        apply(suggestion)
+                    }
+                    photoSuggestion = nil
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundColor(effectiveBrand.color)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 14)
+                .fill(colorScheme == .dark ? Color(white: 0.12) : Color.white)
+        )
     }
 
     private var isPostingGlobally: Bool {

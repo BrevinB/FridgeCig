@@ -12,6 +12,9 @@ struct PhotoSection: View {
     var specialEdition: SpecialEdition? = nil
     var customOunces: Double? = nil
     var rating: DrinkRating? = nil
+    /// Called with what the photo looks like once it's accepted, or nil when
+    /// the photo is removed or nothing could be told from it.
+    var onSuggestion: ((DrinkPhotoSuggestion?) -> Void)? = nil
 
     @StateObject private var verificationService = ImageVerificationService()
     @State private var pendingPhoto: UIImage?
@@ -51,6 +54,7 @@ struct PhotoSection: View {
                     capturedPhoto = photo
                 }
                 pendingPhoto = nil
+                onSuggestion?(nil)
             }
             Button("Retake", role: .cancel) {
                 pendingPhoto = nil
@@ -67,7 +71,7 @@ struct PhotoSection: View {
                     VStack(spacing: 12) {
                         ProgressView()
                             .scaleEffect(1.2)
-                        Text("Verifying photo...")
+                        Text("Checking your drink...")
                             .font(.caption)
                             .foregroundColor(.white)
                     }
@@ -122,6 +126,7 @@ struct PhotoSection: View {
                         withAnimation(.easeInOut(duration: 0.2)) {
                             capturedPhoto = nil
                         }
+                        onSuggestion?(nil)
                     }
                 }
                 .padding(12)
@@ -151,6 +156,7 @@ struct PhotoSection: View {
         guard ImageVerificationService.isAvailable else {
             capturedPhoto = photo
             pendingPhoto = nil
+            onSuggestion?(nil)
             return
         }
 
@@ -160,6 +166,7 @@ struct PhotoSection: View {
             if result.isValid {
                 capturedPhoto = photo
                 pendingPhoto = nil
+                onSuggestion?(result.suggestion)
             } else {
                 verificationMessage = result.message
                 showingVerificationAlert = true

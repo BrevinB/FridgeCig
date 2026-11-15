@@ -1,0 +1,27 @@
+{
+  "today": {
+    "file": "today.png",
+    "about": "today's count, streak and recent drinks",
+    "captured": "2026-11-15"
+  },
+  "badges": {
+    "file": "badges.png",
+    "about": "badge collection with rarities",
+    "captured": "2026-11-15"
+  },
+  "cans": {
+    "file": "cans.png",
+    "about": "state cans map/collection",
+    "captured": "2026-11-15"
+  },
+  "stats": {
+    "file": "stats.png",
+    "about": "drink stats and charts",
+    "captured": "2026-11-15"
+  },
+  "history": {
+    "file": "history.png",
+    "about": "drink history log",
+    "captured": "2026-11-15"
+  }
+}

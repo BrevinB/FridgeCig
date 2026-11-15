@@ -1,0 +1,69 @@
+//
+//  ScreenshotRig.swift
+//  FridgeCig
+//
+//  Marketing capture rig (DEBUG simulator builds only). Launch arguments set up a
+//  screen without taps, so ~/Developer/insta-scheduler can capture fresh
+//  screenshots every week:
+//
+//      xcrun simctl launch booted co.brevinb.fridgecig -screenshotDemo YES -tab badges
+//
+//      -screenshotDemo YES   skip onboarding and What's New, load the curated
+//                            ScreenshotDataManager data (14-day streak, badges,
+//                            friends, activity)
+//      -tab NAME             today | social | badges | cans | stats | history | settings
+//
+
+#if DEBUG && targetEnvironment(simulator)
+import SwiftUI
+
+struct ScreenshotRigModifier: ViewModifier {
+    @EnvironmentObject private var store: DrinkStore
+    @EnvironmentObject private var badgeStore: BadgeStore
+    @EnvironmentObject private var activityService: ActivityFeedService
+    @EnvironmentObject private var friendService: FriendConnectionService
+    @EnvironmentObject private var preferences: UserPreferences
+
+    @Binding var selectedTab: ContentView.RootTab
+    @Binding var showingWhatsNew: Bool
+    @State private var didRun = false
+
+    static var isActive: Bool {
+        UserDefaults.standard.bool(forKey: "screenshotDemo")
+    }
+
+    func body(content: Content) -> some View {
+        content.task {
+            guard Self.isActive, !didRun else { return }
+            didRun = true
+            preferences.hasCompletedOnboarding = true
+            preferences.lastSeenVersion = preferences.currentAppVersion
+            showingWhatsNew = false
+            ScreenshotDataManager.shared.populateScreenshotData(
+                drinkStore: store,
+                badgeStore: badgeStore,
+                activityService: activityService,
+                friendService: friendService
+            )
+            store.checkBadges(with: badgeStore)
+            if let tab = UserDefaults.standard.string(forKey: "tab").flatMap(Self.tab(named:)) {
+                selectedTab = tab
+            }
+            print("FC-RIG: screenshot demo ready, tab=\(selectedTab)")
+        }
+    }
+
+    private static func tab(named name: String) -> ContentView.RootTab? {
+        switch name.lowercased() {
+        case "today": .today
+        case "social": .social
+        case "badges": .badges
+        case "cans": .cans
+        case "stats": .stats
+        case "history": .history
+        case "settings": .settings
+        default: nil
+        }
+    }
+}
+#endif

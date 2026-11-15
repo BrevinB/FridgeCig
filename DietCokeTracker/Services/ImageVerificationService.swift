@@ -14,36 +14,16 @@ class ImageVerificationService: ObservableObject {
         let confidence: Double
         let message: String
         let detectedLabels: [String]
+        var suggestion: DrinkPhotoSuggestion? = nil
     }
 
-    /// Keywords that indicate a beverage image
-    private static let beverageKeywords: Set<String> = [
-        "beverage", "drink", "soda", "pop", "cola", "coke",
-        "can", "bottle", "cup", "glass", "container",
-        "aluminum", "carbonated", "soft drink",
-        "refreshment", "liquid", "water", "juice",
-        "plastic", "tin", "drinking", "straw"
-    ]
-
-    /// Keywords/patterns that indicate NOT a beverage - be very broad
-    private static let nonBeveragePatterns: [String] = [
-        // Animals
-        "dog", "cat", "pet", "animal", "puppy", "kitten", "bird", "fish",
-        "retriever", "terrier", "poodle", "bulldog", "shepherd", "labrador",
-        "spaniel", "beagle", "husky", "corgi", "chihuahua", "dachshund",
-        "persian", "siamese", "tabby", "mammal", "canine", "feline",
-        // People
-        "person", "people", "face", "human", "man", "woman", "child", "baby",
-        "portrait", "selfie", "head", "body",
-        // Vehicles
-        "car", "vehicle", "truck", "motorcycle", "bicycle", "bus", "train",
-        "airplane", "boat", "ship",
-        // Places/Nature
-        "building", "house", "room", "landscape", "mountain", "tree", "flower",
-        "beach", "ocean", "sky", "grass", "forest", "garden",
-        // Objects (non-drink)
-        "phone", "computer", "laptop", "screen", "television", "furniture",
-        "chair", "table", "bed", "couch", "book", "toy"
+    /// Exact Vision classifier labels that mean a drink is in the photo.
+    /// Matched exactly, not by substring: "can" would otherwise match
+    /// "canine" and "pop" would match "hippopotamus".
+    nonisolated private static let beverageLabels: Set<String> = [
+        "drink", "soda", "bottle", "wine_bottle", "cup", "mug", "drinking_glass",
+        "straw_drinking", "juice", "liquid", "tea_drink", "container", "decanter",
+        "beer", "cocktail", "coffee", "ice", "tableware"
     ]
 
     // MARK: - Safety Classification
@@ -111,12 +91,15 @@ class ImageVerificationService: ObservableObject {
         return true
     }
 
-    /// Verify that an image likely contains a beverage
+    /// Verify that an image likely contains a beverage, and suggest which
+    /// drink it is when the on-device model can tell.
     func verifyImage(_ image: UIImage) async -> VerificationResult {
         isVerifying = true
         defer { isVerifying = false }
 
-        guard let cgImage = image.cgImage else {
+        // Upright and small: Vision and the model ignore UIImage orientation,
+        // and a full-resolution photo only slows them down.
+        guard let cgImage = Self.preparedImage(image) else {
             return VerificationResult(
                 isValid: true,
                 confidence: 0.5,
@@ -125,9 +108,47 @@ class ImageVerificationService: ObservableObject {
             )
         }
 
-        let result = await withCheckedContinuation { continuation in
+        #if canImport(FoundationModels)
+        if #available(iOS 27.0, *), let analysis = await DrinkPhotoAnalyzer.analyze(cgImage) {
+            let result = VerificationResult(
+                isValid: analysis.containsDrink,
+                confidence: analysis.containsDrink ? 0.9 : 0.1,
+                message: analysis.containsDrink
+                    ? "Looks like a drink!"
+                    : "We couldn't spot a drink in this one. 📸",
+                detectedLabels: [],
+                suggestion: analysis.suggestion
+            )
+            lastVerificationResult = result
+            return result
+        }
+        #endif
+
+        let result = await Self.classify(cgImage)
+        lastVerificationResult = result
+        return result
+    }
+
+    private static func preparedImage(_ image: UIImage, maxDimension: CGFloat = 1024) -> CGImage? {
+        let longest = max(image.size.width, image.size.height)
+        guard longest > 0 else { return image.cgImage }
+        let scale = min(1, maxDimension / longest)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format)
+            .image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+            .cgImage
+    }
+
+    /// Fallback for devices without the on-device model: whole-image
+    /// classification. It can't locate the drink, so it only rejects a photo
+    /// when nothing drink-related shows up at all.
+    nonisolated private static func classify(_ cgImage: CGImage) async -> VerificationResult {
+        await withCheckedContinuation { continuation in
             let request = VNClassifyImageRequest { request, error in
-                if error != nil {
+                guard error == nil,
+                      let observations = request.results as? [VNClassificationObservation] else {
                     continuation.resume(returning: VerificationResult(
                         isValid: true,
                         confidence: 0.5,
@@ -136,23 +157,10 @@ class ImageVerificationService: ObservableObject {
                     ))
                     return
                 }
-
-                guard let observations = request.results as? [VNClassificationObservation] else {
-                    continuation.resume(returning: VerificationResult(
-                        isValid: true,
-                        confidence: 0.5,
-                        message: "No classifications found",
-                        detectedLabels: []
-                    ))
-                    return
-                }
-
-                let result = Self.analyzeClassifications(observations)
-                continuation.resume(returning: result)
+                continuation.resume(returning: analyzeClassifications(observations))
             }
 
             let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
                     try handler.perform([request])
@@ -167,81 +175,45 @@ class ImageVerificationService: ObservableObject {
                 }
             }
         }
-        lastVerificationResult = result
-        return result
     }
 
-    private static func analyzeClassifications(_ observations: [VNClassificationObservation]) -> VerificationResult {
-        // Get top classifications with confidence > 0.05 (lower threshold to catch more)
-        let topClassifications = observations
+    nonisolated static func analyzeClassifications(_ observations: [VNClassificationObservation]) -> VerificationResult {
+        let top = observations
             .filter { $0.confidence > 0.05 }
+            .sorted { $0.confidence > $1.confidence }
             .prefix(30)
-            .map { (identifier: $0.identifier.lowercased(), confidence: Double($0.confidence)) }
-
-        let detectedLabels = topClassifications.map { $0.identifier }
-
-        // Debug: log what Vision detected
+        let detectedLabels = top.map(\.identifier)
         AppLogger.general.debug("Vision detected: \(detectedLabels.prefix(10).joined(separator: ", "))")
 
-        // Check for beverage-related terms
-        var beverageScore: Double = 0
-        var nonBeverageScore: Double = 0
-        var matchedBeverageTerms: [String] = []
-        var matchedNonBeverageTerms: [String] = []
+        let beverageScore = top
+            .filter { beverageLabels.contains($0.identifier) }
+            .reduce(0.0) { $0 + Double($1.confidence) }
 
-        for (identifier, confidence) in topClassifications {
-            // Check beverage keywords
-            for keyword in Self.beverageKeywords {
-                if identifier.contains(keyword) {
-                    beverageScore += confidence
-                    matchedBeverageTerms.append("\(keyword)(\(String(format: "%.2f", confidence)))")
-                    break
-                }
-            }
-
-            // Check non-beverage patterns - use contains for partial matching
-            for pattern in Self.nonBeveragePatterns {
-                if identifier.contains(pattern) {
-                    nonBeverageScore += confidence
-                    matchedNonBeverageTerms.append("\(pattern)(\(String(format: "%.2f", confidence)))")
-                    break
-                }
-            }
-        }
-
-        AppLogger.general.debug("Beverage score: \(beverageScore) - matches: \(matchedBeverageTerms)")
-        AppLogger.general.debug("Non-beverage score: \(nonBeverageScore) - matches: \(matchedNonBeverageTerms)")
-
-        // Decision logic - be stricter about non-beverages
-        let result: VerificationResult
-
-        if beverageScore > 0.2 {
-            // Found beverage indicators
-            result = VerificationResult(
+        if beverageScore > 0 {
+            // Any drink signal wins, even if a dog or person dominates the shot.
+            return VerificationResult(
                 isValid: true,
                 confidence: min(beverageScore, 1.0),
                 message: "Looks like a drink!",
                 detectedLabels: detectedLabels
             )
-        } else if nonBeverageScore > 0.15 {
-            // Found non-beverage with low/no beverage score - REJECT
-            let topMatch = matchedNonBeverageTerms.first ?? "something else"
-            result = VerificationResult(
+        }
+
+        if let strongest = top.first, strongest.confidence >= 0.3 {
+            let name = strongest.identifier.replacingOccurrences(of: "_", with: " ")
+            return VerificationResult(
                 isValid: false,
-                confidence: min(nonBeverageScore, 1.0),
-                message: "That looks like \(topMatch.components(separatedBy: "(").first ?? "something else"), not a DC! 📸",
-                detectedLabels: detectedLabels
-            )
-        } else {
-            // Uncertain - accept but note it
-            result = VerificationResult(
-                isValid: true,
-                confidence: 0.5,
-                message: "We'll take your word for it!",
+                confidence: Double(strongest.confidence),
+                message: "That looks like \(name), not a DC! 📸",
                 detectedLabels: detectedLabels
             )
         }
 
-        return result
+        return VerificationResult(
+            isValid: true,
+            confidence: 0.5,
+            message: "We'll take your word for it!",
+            detectedLabels: detectedLabels
+        )
     }
 }
