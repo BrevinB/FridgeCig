@@ -73,7 +73,9 @@ class ScreenshotDataManager {
                 components.hour = hour
                 components.minute = minute
 
-                if let timestamp = calendar.date(from: components) {
+                // Never stamp a drink later than now: future entries block the
+                // add-drink rate limit and look wrong in History.
+                if let timestamp = calendar.date(from: components), timestamp <= now {
                     let entry = DrinkEntry(type: type, timestamp: timestamp)
                     drinkStore.addEntry(entry)
                 }
@@ -97,7 +99,9 @@ class ScreenshotDataManager {
                 components.hour = hour
                 components.minute = Int.random(in: 0...59)
 
-                if let timestamp = calendar.date(from: components) {
+                // Never stamp a drink later than now: future entries block the
+                // add-drink rate limit and look wrong in History.
+                if let timestamp = calendar.date(from: components), timestamp <= now {
                     let entry = DrinkEntry(type: type, timestamp: timestamp)
                     drinkStore.addEntry(entry)
                 }

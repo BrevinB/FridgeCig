@@ -583,7 +583,7 @@ class DrinkStore: ObservableObject {
                 components.hour = hour
                 components.minute = minute
 
-                if let timestamp = calendar.date(from: components) {
+                if let timestamp = calendar.date(from: components), timestamp <= Date() {
                     let entry = DrinkEntry(type: type, timestamp: timestamp)
                     entries.append(entry)
                 }

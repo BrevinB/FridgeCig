@@ -272,6 +272,7 @@
 		CC000007000000000000002A /* StateCans */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = StateCans; sourceTree = "<group>"; };
 		CC100000000000000000001A /* AddDrink */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = AddDrink; sourceTree = "<group>"; };
 		CC100000000000000000001D /* Home */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Home; sourceTree = "<group>"; };
+		CC2026000000000000000001 /* Wrapped */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Wrapped; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -400,6 +401,7 @@
 				CC000006000000000000001F /* GlobalFeed */,
 				237342D02F21D184007CD14A /* MilestoneCard */,
 				237342D72F21D184007CD14A /* WeeklyRecap */,
+				CC2026000000000000000001 /* Wrapped */,
 				23CA15E72F1AF9C7000C7B43 /* Subscription */,
 				23CA15B62F19EC8E000C7B43 /* Social */,
 				23CA15B12F19EC86000C7B43 /* EditEntrySheet.swift */,
@@ -552,6 +554,7 @@
 				CC000007000000000000002A /* StateCans */,
 				CC100000000000000000001A /* AddDrink */,
 				CC100000000000000000001D /* Home */,
+				CC2026000000000000000001 /* Wrapped */,
 			);
 			name = DietCokeTracker;
 			productName = DietCokeTracker;
@@ -1085,7 +1088,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.5.0;
+				MARKETING_VERSION = 2.5.1;
 				PRODUCT_BUNDLE_IDENTIFIER = co.brevinb.fridgecig;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -1123,7 +1126,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.5.0;
+				MARKETING_VERSION = 2.5.1;
 				PRODUCT_BUNDLE_IDENTIFIER = co.brevinb.fridgecig;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

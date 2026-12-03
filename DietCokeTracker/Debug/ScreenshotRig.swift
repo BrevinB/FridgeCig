@@ -12,6 +12,8 @@
 //                            ScreenshotDataManager data (14-day streak, badges,
 //                            friends, activity)
 //      -tab NAME             today | social | badges | cans | stats | history | settings
+//      -wrappedDemo SLIDE    open Wrapped on sample data, paused on SLIDE
+//                            (intro, total, volume, ... summary; see WrappedSlide)
 //
 
 #if DEBUG && targetEnvironment(simulator)
@@ -27,13 +29,19 @@ struct ScreenshotRigModifier: ViewModifier {
     @Binding var selectedTab: ContentView.RootTab
     @Binding var showingWhatsNew: Bool
     @State private var didRun = false
+    @State private var wrappedDemo: YearWrapped?
 
     static var isActive: Bool {
         UserDefaults.standard.bool(forKey: "screenshotDemo")
     }
 
     func body(content: Content) -> some View {
-        content.task {
+        content
+        .fullScreenCover(item: $wrappedDemo) { wrapped in
+            let slide = UserDefaults.standard.string(forKey: "wrappedDemo").flatMap(WrappedSlide.init(rawValue:))
+            WrappedStoryView(wrapped: wrapped, startAt: slide, autoplay: false)
+        }
+        .task {
             guard Self.isActive, !didRun else { return }
             didRun = true
             preferences.hasCompletedOnboarding = true
@@ -48,6 +56,9 @@ struct ScreenshotRigModifier: ViewModifier {
             store.checkBadges(with: badgeStore)
             if let tab = UserDefaults.standard.string(forKey: "tab").flatMap(Self.tab(named:)) {
                 selectedTab = tab
+            }
+            if UserDefaults.standard.string(forKey: "wrappedDemo") != nil {
+                wrappedDemo = WrappedSampleData.make()
             }
             print("FC-RIG: screenshot demo ready, tab=\(selectedTab)")
         }

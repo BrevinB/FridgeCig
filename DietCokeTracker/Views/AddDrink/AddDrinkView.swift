@@ -27,6 +27,7 @@ struct AddDrinkView: View {
     @State private var visibility: PostVisibility = .friends
 
     @State private var showingValidationAlert = false
+    @State private var validationAlertTitle = "Can't Add Drink"
     @State private var validationAlertMessage = ""
 
     @State private var didApplyLastDrinkDefaults = false
@@ -173,7 +174,7 @@ struct AddDrinkView: View {
                     }
                 }
             }
-            .alert("Too Fast!", isPresented: $showingValidationAlert) {
+            .alert(validationAlertTitle, isPresented: $showingValidationAlert) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(validationAlertMessage)
@@ -417,6 +418,7 @@ struct AddDrinkView: View {
         )
 
         if !validation.isValid {
+            validationAlertTitle = validation.errorTitle
             validationAlertMessage = validation.errorMessage ?? "Please wait before adding another drink."
             showingValidationAlert = true
             return

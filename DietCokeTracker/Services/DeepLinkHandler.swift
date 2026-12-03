@@ -17,6 +17,7 @@ class DeepLinkHandler: ObservableObject {
         case badges = "badges"      // fridgecig://badges
         case states = "states"      // fridgecig://states
         case paywall = "paywall"    // fridgecig://paywall
+        case wrapped = "wrapped"    // fridgecig://wrapped[/YEAR]
     }
 
     // Published state for navigation
@@ -29,6 +30,8 @@ class DeepLinkHandler: ObservableObject {
     @Published var shouldShowPaywall = false
     @Published var shouldShowTodayRecap = false
     @Published var shouldNavigateToGlobalFeed = false
+    /// Year of Wrapped to open from a deep link.
+    @Published var pendingWrappedYear: Int?
 
     private init() {}
 
@@ -80,6 +83,12 @@ class DeepLinkHandler: ObservableObject {
             // fridgecig://paywall
             shouldShowPaywall = true
             return true
+        case DeepLinkPath.wrapped.rawValue:
+            // fridgecig://wrapped or fridgecig://wrapped/2026
+            if let year = pathComponents.first.flatMap(Int.init) ?? WrappedAvailability.year() {
+                pendingWrappedYear = year
+                return true
+            }
         default:
             break
         }
@@ -103,6 +112,7 @@ class DeepLinkHandler: ObservableObject {
         shouldShowPaywall = false
         shouldShowTodayRecap = false
         shouldNavigateToGlobalFeed = false
+        pendingWrappedYear = nil
     }
 
     /// Clear just the friend code state

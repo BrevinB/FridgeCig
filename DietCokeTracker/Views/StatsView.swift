@@ -26,6 +26,9 @@ struct StatsView: View {
                     // Weekly Recap Button
                     WeeklyRecapButton(showingRecap: $showingWeeklyRecap, brand: preferences.defaultBrand)
 
+                    // Year in review (Dec 1 – Jan 31)
+                    WrappedEntryPoint(source: "stats")
+
                     // Weekly chart
                     WeeklyChartSection()
 

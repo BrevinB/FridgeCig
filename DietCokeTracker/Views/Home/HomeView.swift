@@ -21,6 +21,7 @@ struct HomeView: View {
 
                 ScrollView {
                     VStack(spacing: 20) {
+                        WrappedEntryPoint(source: "home")
                         TodaySummaryCard()
                         TodayDrinksSection()
                         HomeActivityFeedSection()

@@ -304,30 +304,19 @@ struct CameraView: View {
     // MARK: Capture Button
 
     private var captureButton: some View {
-        Button("Capture Photo") {
+        Button {
             HapticManager.mediumImpact()
             cameraManager.capturePhoto()
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
-        .background(
+        } label: {
+            // The shutter is the whole label; "Capture Photo" is for VoiceOver only.
             ZStack {
-                // Outer white ring
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: 75, height: 75)
-
-                // Dark gap
-                Circle()
-                    .fill(Color.black)
-                    .frame(width: 67, height: 67)
-
-                // Inner white fill
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: 61, height: 61)
+                Circle().fill(Color.white).frame(width: 75, height: 75)   // outer ring
+                Circle().fill(Color.black).frame(width: 67, height: 67)   // gap
+                Circle().fill(Color.white).frame(width: 61, height: 61)   // inner fill
             }
-        )
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
         .frame(width: 75, height: 75)
         .accessibilityLabel("Capture Photo")
     }

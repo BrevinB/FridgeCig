@@ -18,10 +18,14 @@ struct DebugSection: View {
     @State private var isRunningDiagnostic = false
     @State private var diagnosticResult: String?
     @State private var showingScreenshotDataAdded = false
+    @State private var wrappedSample: YearWrapped?
+    @State private var wrappedReal: WrappedYearItem?
+    @AppStorage(WrappedDebugProfile.storageKey) private var wrappedProfile: WrappedDebugProfile = .off
 
     var body: some View {
         Group {
             screenshotSection
+            wrappedSection
             debugTools
         }
         .alert("Screenshot Mode Enabled", isPresented: $showingScreenshotDataAdded) {
@@ -85,6 +89,48 @@ struct DebugSection: View {
             Text("App Store Screenshots")
         } footer: {
             Text("Populates realistic data optimized for App Store screenshots: 14-day streak, badges, activity feed, and friends.")
+        }
+    }
+
+    private var wrappedSection: some View {
+        Section {
+            Picker("Test data", selection: $wrappedProfile) {
+                ForEach(WrappedDebugProfile.allCases) { Text($0.title).tag($0) }
+            }
+
+            Button {
+                wrappedSample = WrappedSampleData.make()
+            } label: {
+                HStack {
+                    Image(systemName: "play.rectangle.fill").foregroundColor(.dietCokeRed)
+                    Text("Preview Wrapped (sample year)")
+                }
+            }
+            .fullScreenCover(item: $wrappedSample) { WrappedStoryView(wrapped: $0) }
+
+            Button {
+                wrappedReal = WrappedYearItem(year: Calendar.current.component(.year, from: Date()))
+            } label: {
+                HStack {
+                    Image(systemName: "play.rectangle").foregroundColor(.dietCokeRed)
+                    Text("Open Wrapped (this year)")
+                }
+            }
+            .fullScreenCover(item: $wrappedReal) { WrappedContainerView(year: $0.year) }
+
+            Button {
+                WrappedAvailability.resetSeen(Calendar.current.component(.year, from: Date()))
+                WrappedAvailability.resetSeen(Calendar.current.component(.year, from: Date()) - 1)
+            } label: {
+                HStack {
+                    Image(systemName: "arrow.uturn.backward").foregroundColor(.dietCokeRed)
+                    Text("Reset Wrapped \"NEW\" tag")
+                }
+            }
+        } header: {
+            Text("Wrapped")
+        } footer: {
+            Text("With test data on, the Wrapped card shows on Home and Stats all year and plays the fake year. Your real drinks, iCloud data, widgets and Watch are not touched. Set back to Off when done.")
         }
     }
 

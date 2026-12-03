@@ -95,11 +95,11 @@ struct ContentView: View {
                         Tab("Badges", systemImage: "trophy.fill", value: .badges) {
                             BadgesView()
                         }
-                        Tab("Cans", systemImage: "flag.checkered", value: .cans) {
-                            StateCansView()
-                        }
                         Tab("Stats", systemImage: "chart.bar.fill", value: .stats) {
                             StatsView()
+                        }
+                        Tab("Cans", systemImage: "flag.checkered", value: .cans) {
+                            StateCansView()
                         }
                         Tab("History", systemImage: "clock.fill", value: .history) {
                             HistoryView()
@@ -282,6 +282,7 @@ private struct ContentViewSheets: ViewModifier {
 
 private struct ContentViewDeepLinks: ViewModifier {
     @ObservedObject var deepLinkHandler: DeepLinkHandler
+    @State private var deepLinkedWrapped: WrappedYearItem?
     @Binding var selectedTab: ContentView.RootTab
     @Binding var showingAddDrink: Bool
     @Binding var showingPaywallFromDeepLink: Bool
@@ -330,6 +331,17 @@ private struct ContentViewDeepLinks: ViewModifier {
                     showingTodayRecap = true
                     deepLinkHandler.clearPendingNavigation()
                 }
+            }
+            .onChange(of: deepLinkHandler.pendingWrappedYear) { _, year in
+                if let year {
+                    selectedTab = .today
+                    deepLinkedWrapped = WrappedYearItem(year: year)
+                    TelemetryService.wrappedOpened(year: year, source: "deeplink")
+                    deepLinkHandler.clearPendingNavigation()
+                }
+            }
+            .fullScreenCover(item: $deepLinkedWrapped) { item in
+                WrappedContainerView(year: item.year)
             }
             .onChange(of: deepLinkHandler.shouldNavigateToGlobalFeed) { _, shouldNavigate in
                 if shouldNavigate {

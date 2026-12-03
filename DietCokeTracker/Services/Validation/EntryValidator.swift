@@ -31,13 +31,15 @@ struct EntryValidator {
     struct ValidationResult {
         let isValid: Bool
         let errorMessage: String?
+        /// Alert title. "Too Fast!" only fits the rate-limit and duplicate checks.
+        var errorTitle: String = "Can't Add Drink"
 
         static func valid() -> ValidationResult {
             ValidationResult(isValid: true, errorMessage: nil)
         }
 
-        static func invalid(_ message: String) -> ValidationResult {
-            ValidationResult(isValid: false, errorMessage: message)
+        static func invalid(_ message: String, title: String = "Can't Add Drink") -> ValidationResult {
+            ValidationResult(isValid: false, errorMessage: message, errorTitle: title)
         }
     }
 
@@ -51,8 +53,11 @@ struct EntryValidator {
         // Check minimum interval between entries
         if let lastTime = lastEntryTime {
             let elapsed = now.timeIntervalSince(lastTime)
-            if elapsed < minimumEntryInterval {
-                return .invalid("Please wait a moment before adding another drink.")
+            // A negative gap means the newest entry is stamped in the future
+            // (another device's clock, an edited time). Don't block on it, or
+            // the user is locked out until that time arrives.
+            if elapsed >= 0 && elapsed < minimumEntryInterval {
+                return .invalid("Please wait a moment before adding another drink.", title: "Too Fast!")
             }
         }
 
@@ -117,14 +122,15 @@ struct EntryValidator {
     ) -> ValidationResult {
         let windowStart = now.addingTimeInterval(-duplicateWindowSeconds)
 
+        // Only the last couple of minutes; future-stamped entries don't count.
         let recentEntries = existingEntries.filter { entry in
-            entry.timestamp >= windowStart
+            entry.timestamp >= windowStart && entry.timestamp <= now
         }
 
         for entry in recentEntries {
             // Check for same ounces and type within window
             if entry.ounces == ounces && entry.type == type {
-                return .invalid("Duplicate entry detected. Wait a few minutes before adding the same drink.")
+                return .invalid("Duplicate entry detected. Wait a few minutes before adding the same drink.", title: "Too Fast!")
             }
         }
 

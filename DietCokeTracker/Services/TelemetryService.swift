@@ -97,6 +97,20 @@ enum TelemetryService {
         signal("Drink.deleted")
     }
 
+    // MARK: - Wrapped
+
+    static func wrappedOpened(year: Int, source: String) {
+        signal("Wrapped.opened", parameters: ["year": String(year), "source": source])
+    }
+
+    static func wrappedCompleted(year: Int, slideCount: Int) {
+        signal("Wrapped.completed", parameters: ["year": String(year), "slideCount": String(slideCount)])
+    }
+
+    static func wrappedShared(year: Int) {
+        signal("Wrapped.shared", parameters: ["year": String(year)])
+    }
+
     static func badgeUnlocked(_ badge: Badge) {
         signal("Badge.unlocked", parameters: [
             "badgeID": badge.id,

@@ -14,12 +14,13 @@ struct HomeActivityFeedSection: View {
         Array(activityService.activities.prefix(5))
     }
 
-    /// Friendless users see recent Global feed photos. Their own posts don't
-    /// count — a list of just your own drinks isn't a feed, and new users now
-    /// post from their first log.
+    /// Everyone sees recent Global feed photos first; friends' activity
+    /// (if any) follows underneath.
     private var showsCommunity: Bool {
-        friendService.friends.isEmpty && !communityItems.isEmpty
+        !communityItems.isEmpty
     }
+
+    private var hasFriends: Bool { !friendService.friends.isEmpty }
 
     private var communityItems: [ActivityItem] {
         Array(globalFeedService.items.prefix(6))
@@ -56,18 +57,44 @@ struct HomeActivityFeedSection: View {
                 }
             }
 
-            if activityService.isLoading && recentActivities.isEmpty && !showsCommunity {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
-            } else if showsCommunity {
+            if showsCommunity {
                 communityStrip
-            } else if recentActivities.isEmpty {
-                emptyState
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(recentActivities) { activity in
-                        ActivityItemRow(activity: activity)
+            }
+
+            // Friend activity sits under the community strip. Friendless users
+            // with a community strip don't need the "add friends" empty state too.
+            if hasFriends || !showsCommunity {
+                if showsCommunity {
+                    HStack {
+                        Text("FRIENDS")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .tracking(1.5)
+                            .foregroundColor(.dietCokeDarkSilver)
+                        Spacer()
+                        if !activityService.activities.isEmpty {
+                            NavigationLink {
+                                ActivityFeedView()
+                            } label: {
+                                Text("See All")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundColor(.dietCokeRed)
+                            }
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+
+                if activityService.isLoading && recentActivities.isEmpty {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 24)
+                } else if recentActivities.isEmpty {
+                    emptyState
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(recentActivities) { activity in
+                            ActivityItemRow(activity: activity)
+                        }
                     }
                 }
             }
@@ -81,12 +108,10 @@ struct HomeActivityFeedSection: View {
                   let userID = identityService.currentProfile?.userIDString else { return }
             let friendIDs = friendService.friends.map { $0.userIDString }
             activityService.configure(currentUserID: userID, friendIDs: friendIDs)
-            await activityService.fetchActivities()
-
-            // Friendless users get the community strip instead of a friends feed.
-            if friendIDs.isEmpty {
-                await globalFeedService.refresh()
-            }
+            // Community strip shows for everyone, so load both feeds together.
+            async let friends: Void = activityService.fetchActivities()
+            async let community: Void = globalFeedService.refresh()
+            _ = await (friends, community)
         }
         .task(id: communityItems.map(\.id)) {
             // Keyed on the items so a freshly posted Global photo (inserted

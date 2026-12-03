@@ -3,6 +3,7 @@ import SwiftUI
 struct DrinkRowView: View {
     let entry: DrinkEntry
     @State private var showingEditSheet = false
+    @State private var showingShareSheet = false
 
     private var accentColor: Color {
         if let edition = entry.specialEdition {
@@ -144,6 +145,47 @@ struct DrinkRowView: View {
         .sheet(isPresented: $showingEditSheet) {
             EditEntrySheet(entry: entry)
         }
+        .entryShareActions(entry: entry, isSharing: $showingShareSheet, onEdit: { showingEditSheet = true })
+    }
+}
+
+// MARK: - Quick share
+
+extension View {
+    /// Long-press menu (Share / Edit) plus a VoiceOver "Share" action, so an
+    /// entry can be shared without opening the edit sheet first.
+    func entryShareActions(entry: DrinkEntry, isSharing: Binding<Bool>, onEdit: @escaping () -> Void) -> some View {
+        self
+            .contextMenu {
+                Button {
+                    isSharing.wrappedValue = true
+                } label: {
+                    Label(entry.hasPhoto ? "Share with Photo" : "Share", systemImage: "square.and.arrow.up")
+                }
+                Button(action: onEdit) {
+                    Label("Edit", systemImage: "pencil")
+                }
+            }
+            .accessibilityAction(named: "Share") { isSharing.wrappedValue = true }
+            .sheet(isPresented: isSharing) {
+                EntryShareSheet(entry: entry, isPresented: isSharing)
+            }
+    }
+}
+
+/// The share-card editor for a single entry, wherever it is opened from.
+struct EntryShareSheet: View {
+    let entry: DrinkEntry
+    @Binding var isPresented: Bool
+    @EnvironmentObject private var purchaseService: PurchaseService
+
+    var body: some View {
+        SharePreviewSheet(
+            content: entry,
+            isPresented: $isPresented,
+            isPremium: purchaseService.isPremium,
+            initialTheme: .classic
+        )
     }
 }
 

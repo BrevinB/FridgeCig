@@ -3,6 +3,7 @@ import SwiftUI
 struct TodayDrinksSection: View {
     @EnvironmentObject var store: DrinkStore
     @Environment(\.colorScheme) private var colorScheme
+    @State private var showingHistory = false
 
     var todayEntries: [DrinkEntry] {
         store.entries.filter { $0.isToday }
@@ -17,6 +18,19 @@ struct TodayDrinksSection: View {
                     .foregroundColor(.dietCokeDarkSilver)
 
                 Spacer()
+
+                Button {
+                    showingHistory = true
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("Past days")
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.dietCokeRed)
+                }
+                .accessibilityLabel("Past days, open history")
 
                 if !todayEntries.isEmpty {
                     Text("\(todayEntries.count)")
@@ -42,6 +56,9 @@ struct TodayDrinksSection: View {
         .background(Color.dietCokeCardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.3 : 0.06), radius: 12, x: 0, y: 4)
+        .sheet(isPresented: $showingHistory) {
+            HistoryView(showsDoneButton: true)
+        }
     }
 
     private var emptyState: some View {

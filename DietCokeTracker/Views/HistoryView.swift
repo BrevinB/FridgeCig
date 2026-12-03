@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct HistoryView: View {
+    /// True when shown as a sheet (from Home) rather than as a tab.
+    var showsDoneButton = false
+    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var store: DrinkStore
     @EnvironmentObject var themeManager: ThemeManager
     @State private var selectedDate = Date()
@@ -23,6 +26,13 @@ struct HistoryView: View {
             }
             .background(backgroundColor.ignoresSafeArea())
             .navigationTitle("History")
+            .toolbar {
+                if showsDoneButton {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+            }
             .task(id: store.entries.count) {
                 groupedEntries = Self.buildGroupedEntries(from: store.entries)
             }
@@ -300,6 +310,7 @@ struct HistorySectionHeader: View {
 struct HistoryRowView: View {
     let entry: DrinkEntry
     @State private var showingEditSheet = false
+    @State private var showingShareSheet = false
 
     private var accentColor: Color {
         if let edition = entry.specialEdition {
@@ -414,9 +425,18 @@ struct HistoryRowView: View {
         .sheet(isPresented: $showingEditSheet) {
             EditEntrySheet(entry: entry)
         }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button {
+                showingShareSheet = true
+            } label: {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+            .tint(.dietCokeRed)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityDescription)
         .accessibilityHint("Double tap to edit")
+        .entryShareActions(entry: entry, isSharing: $showingShareSheet, onEdit: { showingEditSheet = true })
     }
 }
 

@@ -28,7 +28,7 @@ struct SharedDataManager {
         // Check minimum interval
         if let lastTime = defaults.object(forKey: lastEntryTimeKey) as? Date {
             let elapsed = Date().timeIntervalSince(lastTime)
-            if elapsed < minimumEntryInterval {
+            if elapsed >= 0 && elapsed < minimumEntryInterval {
                 return (false, "Please wait a moment before adding another drink.")
             }
         }
