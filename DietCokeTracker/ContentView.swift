@@ -28,7 +28,8 @@ struct ContentView: View {
     @State private var showingPaywallFromDeepLink = false
     @State private var showingTodayRecap = false
 
-    enum RootTab { case today, history, social, badges, cans, stats, settings }
+    enum RootTab { case today, social, badges, stats, more }
+    @State private var morePath: [MoreDestination] = []
 
     var body: some View {
         mainContent
@@ -55,12 +56,13 @@ struct ContentView: View {
             .modifier(ContentViewDeepLinks(
                 deepLinkHandler: deepLinkHandler,
                 selectedTab: $selectedTab,
+                morePath: $morePath,
                 showingAddDrink: $showingAddDrink,
                 showingPaywallFromDeepLink: $showingPaywallFromDeepLink,
                 showingTodayRecap: $showingTodayRecap
             ))
             #if DEBUG && targetEnvironment(simulator)
-            .modifier(ScreenshotRigModifier(selectedTab: $selectedTab, showingWhatsNew: $showingWhatsNew))
+            .modifier(ScreenshotRigModifier(selectedTab: $selectedTab, morePath: $morePath, showingWhatsNew: $showingWhatsNew))
             #endif
             .onAppear {
                 store.checkBadges(with: badgeStore)
@@ -98,14 +100,10 @@ struct ContentView: View {
                         Tab("Stats", systemImage: "chart.bar.fill", value: .stats) {
                             StatsView()
                         }
-                        Tab("Cans", systemImage: "flag.checkered", value: .cans) {
-                            StateCansView()
-                        }
-                        Tab("History", systemImage: "clock.fill", value: .history) {
-                            HistoryView()
-                        }
-                        Tab("Settings", systemImage: "gearshape.fill", value: .settings) {
-                            SettingsView(hidesDoneButton: true)
+                        // Our own More tab: the system one wraps each screen in a second
+                        // navigation bar, which doubled the back buttons.
+                        Tab("More", systemImage: "ellipsis", value: .more) {
+                            MoreTabView(path: $morePath)
                         }
                     }
                     .tint(themeManager.primaryColor)
@@ -284,6 +282,7 @@ private struct ContentViewDeepLinks: ViewModifier {
     @ObservedObject var deepLinkHandler: DeepLinkHandler
     @State private var deepLinkedWrapped: WrappedYearItem?
     @Binding var selectedTab: ContentView.RootTab
+    @Binding var morePath: [MoreDestination]
     @Binding var showingAddDrink: Bool
     @Binding var showingPaywallFromDeepLink: Bool
     @Binding var showingTodayRecap: Bool
@@ -315,7 +314,8 @@ private struct ContentViewDeepLinks: ViewModifier {
             }
             .onChange(of: deepLinkHandler.shouldNavigateToStateCans) { _, shouldNavigate in
                 if shouldNavigate {
-                    selectedTab = .cans
+                    selectedTab = .more
+                    morePath = [.cans]
                     deepLinkHandler.clearPendingNavigation()
                 }
             }
@@ -358,3 +358,55 @@ private struct ContentViewDeepLinks: ViewModifier {
     ContentView().withPreviewEnvironment()
 }
 #endif
+
+// MARK: - More tab
+
+enum MoreDestination: Hashable {
+    case cans, history, settings
+}
+
+struct MoreTabView: View {
+    @Binding var path: [MoreDestination]
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            List {
+                row(.cans, title: "Cans", systemImage: "flag.checkered")
+                row(.history, title: "History", systemImage: "clock.fill")
+                row(.settings, title: "Settings", systemImage: "gearshape.fill")
+            }
+            .navigationTitle("More")
+            .navigationDestination(for: MoreDestination.self) { destination in
+                switch destination {
+                case .cans: StateCansView(isPushed: true)
+                case .history: HistoryView(isPushed: true)
+                case .settings: SettingsView(hidesDoneButton: true)
+                }
+            }
+        }
+    }
+
+    private func row(_ destination: MoreDestination, title: String, systemImage: String) -> some View {
+        NavigationLink(value: destination) {
+            Label {
+                Text(title).fontWeight(.medium)
+            } icon: {
+                Image(systemName: systemImage).foregroundStyle(Color.dietCokeRed)
+            }
+        }
+    }
+}
+
+/// Wraps content in a NavigationStack only when it isn't already inside one.
+struct OwnNavigationStack<Content: View>: View {
+    let enabled: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if enabled {
+            NavigationStack { content() }
+        } else {
+            content()
+        }
+    }
+}

@@ -69,7 +69,7 @@ struct WeeklyRecap: Identifiable, Codable {
         } else if cansEquivalent >= 5 {
             return "You enjoyed about \(Int(cansEquivalent)) cans this week!"
         } else if totalOunces >= 100 {
-            return "You sipped \(String(format: "%.0f", totalOunces)) oz of DC this week!"
+            return "You sipped \(Volume.total(totalOunces)) of DC this week!"
         } else {
             return "Every sip counts!"
         }

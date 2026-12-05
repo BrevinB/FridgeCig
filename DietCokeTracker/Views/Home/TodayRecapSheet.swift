@@ -80,7 +80,7 @@ struct TodayRecapSheet: View {
 
     private var statRow: some View {
         HStack(spacing: 12) {
-            stat(value: String(format: "%.0f", store.todayOunces), label: "OUNCES", icon: "drop.fill", tint: .blue)
+            stat(value: Volume.dayParts(store.todayOunces).value, label: Volume.dayUnitName.uppercased(), icon: "drop.fill", tint: .blue)
             stat(value: "\(store.streakDays)", label: store.streakDays == 1 ? "DAY STREAK" : "DAY STREAK", icon: "flame.fill", tint: .orange)
             stat(value: String(format: "%.1f", store.averagePerDay), label: "AVG/DAY", icon: "chart.bar.fill", tint: .dietCokeRed)
         }

@@ -36,7 +36,7 @@ struct WrappedShareCard: View {
             Text("\(wrapped.totalNoun) \(wrapped.periodLabel)")
                 .font(.system(size: 19, weight: .bold, design: .rounded))
                 .foregroundStyle(fg)
-            Text("\(wrapped.gallons, format: .number.precision(.fractionLength(1))) gallons · \(wrapped.daysLogged) days logged")
+            Text("\(Volume.large(wrapped.totalOunces).value, format: .number.precision(.fractionLength(Volume.usesMetric ? 0 : 1))) \(Volume.large(wrapped.totalOunces).unit) · \(wrapped.daysLogged) days logged")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(dim)
                 .padding(.top, 4)

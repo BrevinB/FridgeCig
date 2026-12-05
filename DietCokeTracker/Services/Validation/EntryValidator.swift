@@ -87,11 +87,11 @@ struct EntryValidator {
     /// Validate custom ounces amount
     static func validateOunces(_ ounces: Double) -> ValidationResult {
         if ounces < minOuncesPerEntry {
-            return .invalid("Minimum \(Int(minOuncesPerEntry)) oz per entry")
+            return .invalid("Minimum \(Volume.drink(minOuncesPerEntry)) per entry")
         }
 
         if ounces > maxOuncesPerEntry {
-            return .invalid("Maximum \(Int(maxOuncesPerEntry)) oz per entry")
+            return .invalid("Maximum \(Volume.drink(maxOuncesPerEntry)) per entry")
         }
 
         return .valid()
@@ -103,9 +103,9 @@ struct EntryValidator {
         if total > maxOuncesPerDay {
             let remaining = maxOuncesPerDay - currentDailyOunces
             if remaining <= 0 {
-                return .invalid("Daily limit of \(Int(maxOuncesPerDay)) oz reached")
+                return .invalid("Daily limit of \(Volume.day(maxOuncesPerDay)) reached")
             }
-            return .invalid("Adding \(Int(newOunces)) oz would exceed daily limit. Max \(Int(remaining)) oz remaining.")
+            return .invalid("Adding \(Volume.drink(newOunces)) would exceed daily limit. Max \(Volume.day(remaining)) remaining.")
         }
         return .valid()
     }

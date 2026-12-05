@@ -117,10 +117,10 @@ struct ChartSummaryView: View {
                 .frame(height: 30)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(Int(totals.ounces))")
+                Text(Volume.totalParts(totals.ounces).value)
                     .font(.system(.title2, design: .rounded, weight: .bold))
                     .foregroundStyle(accentColor.opacity(0.8))
-                Text("oz")
+                Text(Volume.totalParts(totals.ounces).unit)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

@@ -456,9 +456,38 @@ enum WrappedAvailability {
         UserDefaults.standard.set(true, forKey: seenKey(year))
     }
 
+    // Reached the summary slide: a good moment to ask for a rating.
+    private static func finishedKey(_ year: Int) -> String { "WrappedFinished-\(year)" }
+
+    static func hasFinished(_ year: Int) -> Bool {
+        UserDefaults.standard.bool(forKey: finishedKey(year))
+    }
+
+    static func markFinished(_ year: Int) {
+        UserDefaults.standard.set(true, forKey: finishedKey(year))
+    }
+
+    // Set while the locked card is showing, so reaching the minimum can be celebrated once.
+    private static func lockedKey(_ year: Int) -> String { "WrappedWasLocked-\(year)" }
+
+    static func wasLocked(_ year: Int) -> Bool {
+        UserDefaults.standard.bool(forKey: lockedKey(year))
+    }
+
+    static func setWasLocked(_ year: Int, _ value: Bool) {
+        UserDefaults.standard.set(value, forKey: lockedKey(year))
+    }
+
+    /// Wrapped for `year` can still be unlocked by logging: true only during its own December.
+    static func canStillUnlock(_ year: Int, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        calendar.component(.year, from: now) == year
+    }
+
     #if DEBUG
     static func resetSeen(_ year: Int) {
         UserDefaults.standard.removeObject(forKey: seenKey(year))
+        UserDefaults.standard.removeObject(forKey: finishedKey(year))
+        UserDefaults.standard.removeObject(forKey: lockedKey(year))
     }
     #endif
 }

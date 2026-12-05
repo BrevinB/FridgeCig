@@ -372,7 +372,7 @@ struct WeeklyRecapShareView: View {
 
                 // Secondary stats
                 VStack(spacing: 24) {
-                    StatRow(label: "Total Volume", value: "\(String(format: "%.0f", recap.totalOunces)) oz", theme: theme)
+                    StatRow(label: "Total Volume", value: Volume.total(recap.totalOunces), theme: theme)
 
                     if let popularType = recap.mostPopularType {
                         StatRow(label: "Favorite", value: popularType.shortName, theme: theme)

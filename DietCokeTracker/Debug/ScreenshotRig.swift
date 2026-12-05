@@ -27,6 +27,7 @@ struct ScreenshotRigModifier: ViewModifier {
     @EnvironmentObject private var preferences: UserPreferences
 
     @Binding var selectedTab: ContentView.RootTab
+    @Binding var morePath: [MoreDestination]
     @Binding var showingWhatsNew: Bool
     @State private var didRun = false
     @State private var wrappedDemo: YearWrapped?
@@ -54,8 +55,9 @@ struct ScreenshotRigModifier: ViewModifier {
                 friendService: friendService
             )
             store.checkBadges(with: badgeStore)
-            if let tab = UserDefaults.standard.string(forKey: "tab").flatMap(Self.tab(named:)) {
+            if let (tab, page) = UserDefaults.standard.string(forKey: "tab").flatMap(Self.tab(named:)) {
                 selectedTab = tab
+                morePath = page.map { [$0] } ?? []
             }
             if UserDefaults.standard.string(forKey: "wrappedDemo") != nil {
                 wrappedDemo = WrappedSampleData.make()
@@ -64,15 +66,17 @@ struct ScreenshotRigModifier: ViewModifier {
         }
     }
 
-    private static func tab(named name: String) -> ContentView.RootTab? {
+    /// Cans, History and Settings live inside the More tab.
+    private static func tab(named name: String) -> (ContentView.RootTab, MoreDestination?)? {
         switch name.lowercased() {
-        case "today": .today
-        case "social": .social
-        case "badges": .badges
-        case "cans": .cans
-        case "stats": .stats
-        case "history": .history
-        case "settings": .settings
+        case "today": (.today, nil)
+        case "social": (.social, nil)
+        case "badges": (.badges, nil)
+        case "stats": (.stats, nil)
+        case "more": (.more, nil)
+        case "cans": (.more, .cans)
+        case "history": (.more, .history)
+        case "settings": (.more, .settings)
         default: nil
         }
     }

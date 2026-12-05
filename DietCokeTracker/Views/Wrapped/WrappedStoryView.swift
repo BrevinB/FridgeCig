@@ -182,6 +182,7 @@ struct WrappedStoryView: View {
             if !reportedCompletion {
                 reportedCompletion = true
                 TelemetryService.wrappedCompleted(year: wrapped.year, slideCount: slides.count)
+                WrappedAvailability.markFinished(wrapped.year)
             }
         }
     }

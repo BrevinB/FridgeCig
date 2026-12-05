@@ -187,16 +187,16 @@ struct StatsHeroCard: View {
                 // Stats row
                 HStack(spacing: 24) {
                     VStack(spacing: 4) {
-                        Text("\(String(format: "%.0f", store.allTimeOunces))")
+                        Text(Volume.totalParts(store.allTimeOunces).value)
                             .font(.title2)
                             .fontWeight(.bold)
                             .foregroundColor(themeManager.currentTheme == .classic ? .dietCokeCharcoal : .white)
-                        Text("Total oz")
+                        Text("Total \(Volume.totalParts(store.allTimeOunces).unit)")
                             .font(.caption)
                             .foregroundColor(themeManager.currentTheme == .classic ? .dietCokeDarkSilver : .white.opacity(0.7))
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(String(format: "%.0f", store.allTimeOunces)) total ounces")
+                    .accessibilityLabel("\(Volume.totalSpoken(store.allTimeOunces)) total")
 
                     Rectangle()
                         .fill(themeManager.currentTheme == .classic ? Color.dietCokeSilver.opacity(0.3) : Color.white.opacity(0.3))
@@ -237,7 +237,7 @@ struct StatsHeroCard: View {
             .padding(.vertical, 24)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("All time stats: \(store.allTimeCount) \(brand.shortName)s logged, \(String(format: "%.0f", store.allTimeOunces)) total ounces, \(store.streakDays) day streak, \(String(format: "%.1f", store.averagePerDay)) daily average")
+        .accessibilityLabel("All time stats: \(store.allTimeCount) \(brand.shortName)s logged, \(Volume.totalSpoken(store.allTimeOunces)) total, \(store.streakDays) day streak, \(String(format: "%.1f", store.averagePerDay)) daily average")
         .frame(height: 280)
         .shadow(
             color: Color.black.opacity(colorScheme == .dark ? 0.3 : 0.1),
@@ -258,7 +258,7 @@ struct OverviewStatsSection: View {
             StatCard(
                 title: "Today",
                 value: "\(store.todayCount)",
-                subtitle: "\(String(format: "%.0f", store.todayOunces)) oz",
+                subtitle: Volume.day(store.todayOunces),
                 icon: "sun.max.fill",
                 iconColor: .orange
             )
@@ -266,7 +266,7 @@ struct OverviewStatsSection: View {
             StatCard(
                 title: "This Week",
                 value: "\(store.thisWeekCount)",
-                subtitle: "\(String(format: "%.0f", store.thisWeekOunces)) oz",
+                subtitle: Volume.total(store.thisWeekOunces),
                 icon: "calendar",
                 iconColor: .blue
             )
@@ -274,7 +274,7 @@ struct OverviewStatsSection: View {
             StatCard(
                 title: "This Month",
                 value: "\(store.thisMonthCount)",
-                subtitle: "\(String(format: "%.0f", store.thisMonthOunces)) oz",
+                subtitle: Volume.total(store.thisMonthOunces),
                 icon: "calendar.circle.fill",
                 iconColor: .purple
             )
@@ -282,7 +282,7 @@ struct OverviewStatsSection: View {
             StatCard(
                 title: "All Time",
                 value: "\(store.allTimeCount)",
-                subtitle: "\(String(format: "%.0f", store.allTimeOunces)) oz",
+                subtitle: Volume.total(store.allTimeOunces),
                 icon: "infinity",
                 iconColor: .dietCokeRed
             )
@@ -376,7 +376,7 @@ struct WeeklyChartSection: View {
 
                 Spacer()
 
-                Text("\(String(format: "%.0f", totalOz)) oz total")
+                Text("\(Volume.total(totalOz)) total")
                     .font(.caption)
                     .fontWeight(.medium)
                     .foregroundColor(.dietCokeRed)
@@ -408,7 +408,7 @@ struct WeeklyChartSection: View {
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(Self.dayFormatter.string(from: data.date)): \(String(format: "%.0f", data.ounces)) ounces\(Calendar.current.isDateInToday(data.date) ? ", today" : "")")
+                    .accessibilityLabel("\(Self.dayFormatter.string(from: data.date)): \(Volume.drinkSpoken(data.ounces))\(Calendar.current.isDateInToday(data.date) ? ", today" : "")")
                 }
             }
             .frame(height: 130)

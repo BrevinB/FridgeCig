@@ -83,7 +83,7 @@ struct DrinkRowView: View {
                         .foregroundColor(.dietCokeDarkSilver)
 
                     HStack(spacing: 2) {
-                        Text("\(String(format: "%.0f", entry.ounces)) oz")
+                        Text(Volume.drink(entry.ounces))
                             .font(.caption)
                             .foregroundColor(.dietCokeDarkSilver)
 

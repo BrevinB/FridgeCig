@@ -136,7 +136,7 @@ struct AccessoryRectangularView: View {
                 Text("\(entry.todayCount) DCs")
                     .font(.headline)
                     .widgetAccentable()
-                Text("\(Int(entry.todayOunces)) oz • \(entry.streak) day streak")
+                Text("\(Volume.day(entry.todayOunces)) • \(entry.streak) day streak")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -180,7 +180,7 @@ struct SmallWidgetView: View {
                     .font(.system(size: 48, weight: .bold, design: .rounded))
                     .foregroundStyle(.red)
 
-                Text("\(Int(entry.todayOunces)) oz")
+                Text(Volume.day(entry.todayOunces))
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -211,7 +211,7 @@ struct MediumWidgetView: View {
                         .font(.system(size: 44, weight: .bold, design: .rounded))
                         .foregroundStyle(.red)
 
-                    Text("\(Int(entry.todayOunces)) oz")
+                    Text(Volume.day(entry.todayOunces))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -286,10 +286,10 @@ struct LargeWidgetView: View {
                     }
 
                     VStack(spacing: 4) {
-                        Text("\(Int(entry.todayOunces))")
+                        Text(Volume.dayParts(entry.todayOunces).value)
                             .font(.system(size: 48, weight: .bold, design: .rounded))
                             .foregroundStyle(.red.opacity(0.7))
-                        Text("Ounces")
+                        Text(Volume.dayUnitName)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -757,10 +757,10 @@ struct ConfigurableLargeWidgetView: View {
                     }
 
                     VStack(spacing: 4) {
-                        Text("\(Int(entry.todayOunces))")
+                        Text(Volume.dayParts(entry.todayOunces).value)
                             .font(.system(size: 48, weight: .bold, design: .rounded))
                             .foregroundStyle(config.accentColor.secondaryColor)
-                        Text("Ounces")
+                        Text(Volume.dayUnitName)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

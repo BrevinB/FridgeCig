@@ -3,6 +3,8 @@ import SwiftUI
 struct HistoryView: View {
     /// True when shown as a sheet (from Home) rather than as a tab.
     var showsDoneButton = false
+    /// Pushed inside another NavigationStack (the More tab).
+    var isPushed = false
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var store: DrinkStore
     @EnvironmentObject var themeManager: ThemeManager
@@ -16,7 +18,7 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        OwnNavigationStack(enabled: !isPushed) {
             Group {
                 if store.entries.isEmpty {
                     EmptyHistoryView()
@@ -118,22 +120,22 @@ struct HistoryHeroCard: View {
                         .accessibilityHidden(true)
 
                     VStack(spacing: 4) {
-                        Text("\(String(format: "%.0f", totalOunces))")
+                        Text(Volume.totalParts(totalOunces).value)
                             .font(.system(size: 28, weight: .bold, design: .rounded))
                             .foregroundColor(themeManager.currentTheme == .classic ? .dietCokeRed : .white)
-                        Text("Ounces")
+                        Text(Volume.totalUnitName(totalOunces))
                             .font(.caption)
                             .foregroundColor(themeManager.currentTheme == .classic ? .dietCokeDarkSilver : .white.opacity(0.7))
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(String(format: "%.0f", totalOunces)) ounces")
+                    .accessibilityLabel(Volume.totalSpoken(totalOunces))
                 }
             }
             .padding(.vertical, 20)
         }
         .frame(height: 180)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Your DC journey: \(totalDays) days, \(totalDrinks) drinks, \(String(format: "%.0f", totalOunces)) ounces")
+        .accessibilityLabel("Your DC journey: \(totalDays) days, \(totalDrinks) drinks, \(Volume.totalSpoken(totalOunces))")
         .shadow(
             color: Color.black.opacity(colorScheme == .dark ? 0.3 : 0.08),
             radius: 10,
@@ -296,14 +298,14 @@ struct HistorySectionHeader: View {
                     .foregroundColor(.dietCokeRed)
                 Text("drinks •")
                     .foregroundColor(.dietCokeDarkSilver)
-                Text("\(String(format: "%.0f", ounces)) oz")
+                Text(Volume.day(ounces))
                     .fontWeight(.medium)
                     .foregroundColor(.dietCokeCharcoal)
             }
             .font(.caption)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(dateString): \(count) drinks, \(String(format: "%.0f", ounces)) ounces")
+        .accessibilityLabel("\(dateString): \(count) drinks, \(Volume.drinkSpoken(ounces))")
     }
 }
 
@@ -327,7 +329,7 @@ struct HistoryRowView: View {
     }
 
     private var accessibilityDescription: String {
-        var parts = ["\(entry.type.displayName)", "\(entry.brand.shortName)", "\(String(format: "%.0f", entry.ounces)) ounces", "at \(entry.formattedTime)"]
+        var parts = ["\(entry.type.displayName)", "\(entry.brand.shortName)", Volume.drinkSpoken(entry.ounces), "at \(entry.formattedTime)"]
         if let edition = entry.specialEdition {
             parts.insert("\(edition.rawValue) special edition", at: 1)
         }
@@ -408,7 +410,7 @@ struct HistoryRowView: View {
 
             Spacer()
 
-            Text("\(String(format: "%.0f", entry.ounces)) oz")
+            Text(Volume.drink(entry.ounces))
                 .font(.subheadline)
                 .foregroundColor(.dietCokeDarkSilver)
 

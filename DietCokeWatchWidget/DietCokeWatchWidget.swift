@@ -75,7 +75,7 @@ struct ComplicationRectangularView: View {
                     .font(.headline)
                     .widgetAccentable()
                 HStack(spacing: 8) {
-                    Text("\(Int(entry.todayOunces)) oz")
+                    Text(Volume.day(entry.todayOunces))
                     if entry.streak > 1 {
                         Label("\(entry.streak)d", systemImage: "flame.fill")
                             .foregroundStyle(.orange)

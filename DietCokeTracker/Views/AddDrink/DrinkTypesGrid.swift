@@ -89,7 +89,7 @@ struct DrinkTypeCell: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
 
-                Text("\(type.ounces, format: .number.precision(.fractionLength(0)))oz")
+                Text(Volume.drink(type.ounces))
                     .font(.caption2)
                     .foregroundColor(isSelected ? .white.opacity(0.8) : .dietCokeDarkSilver)
             }
@@ -102,7 +102,7 @@ struct DrinkTypeCell: View {
                     .stroke(isSelected ? Color.clear : Color.dietCokeSilver.opacity(0.3), lineWidth: 1)
             )
         }
-        .accessibilityLabel("\(type.displayName), \(type.ounces, format: .number.precision(.fractionLength(0))) ounces")
+        .accessibilityLabel("\(type.displayName), \(Volume.drinkSpoken(type.ounces))")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

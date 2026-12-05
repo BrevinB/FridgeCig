@@ -24,7 +24,7 @@ enum WidgetPrimaryStat: String, CaseIterable, AppEnum {
         case .count:
             return "\(entry.todayCount)"
         case .ounces:
-            return "\(Int(entry.todayOunces))"
+            return Volume.dayParts(entry.todayOunces).value
         case .streak:
             return "\(entry.streak)"
         }
@@ -35,7 +35,7 @@ enum WidgetPrimaryStat: String, CaseIterable, AppEnum {
         case .count:
             return "today"
         case .ounces:
-            return "oz"
+            return Volume.dayUnit
         case .streak:
             return "day streak"
         }
@@ -78,7 +78,7 @@ enum WidgetSecondaryStat: String, CaseIterable, AppEnum {
         case .none:
             return nil
         case .ounces:
-            return "\(Int(entry.todayOunces)) oz"
+            return Volume.day(entry.todayOunces)
         case .streak:
             return "\(entry.streak) day streak"
         case .weekCount:

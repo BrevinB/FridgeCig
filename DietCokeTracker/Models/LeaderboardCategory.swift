@@ -23,6 +23,19 @@ enum LeaderboardCategory: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Shown in the picker; the raw value stays as-is because it's stored.
+    var displayName: String {
+        switch self {
+        case .weeklyOunces: return "Weekly \(Self.volumeUnit)"
+        case .monthlyOunces: return "Monthly \(Self.volumeUnit)"
+        case .allTimeOunces: return "All-Time \(Self.volumeUnit)"
+        default: return rawValue
+        }
+    }
+
+    /// Leaderboard volumes are compared in ounces and shown in oz or liters.
+    private static var volumeUnit: String { Volume.usesMetric ? "L" : "oz" }
+
     var sortKey: String {
         switch self {
         case .streak: return "currentStreak"
@@ -42,7 +55,7 @@ enum LeaderboardCategory: String, CaseIterable, Identifiable {
         case .weeklyDrinks, .monthlyDrinks, .allTimeDrinks:
             return "DCs"
         case .weeklyOunces, .monthlyOunces, .allTimeOunces:
-            return "oz"
+            return Self.volumeUnit
         }
     }
 
@@ -63,7 +76,8 @@ enum LeaderboardCategory: String, CaseIterable, Identifiable {
         case .streak, .weeklyDrinks, .monthlyDrinks, .allTimeDrinks:
             return String(format: "%.0f", value)
         case .weeklyOunces, .monthlyOunces, .allTimeOunces:
-            return String(format: "%.1f", value)
+            let shown = Volume.usesMetric ? value * Volume.millilitersPerOunce / 1000 : value
+            return String(format: "%.1f", shown)
         }
     }
 }

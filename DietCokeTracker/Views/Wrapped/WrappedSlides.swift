@@ -132,7 +132,7 @@ struct WrappedSlideView: View {
             Text("\(wrapped.totalNoun) \(wrapped.periodLabel).")
                 .font(.title.bold())
                 .wrappedReveal(2)
-            Text("That's \(wrapped.totalOunces, format: .number.precision(.fractionLength(0))) oz, or about \(wrapped.cansEquivalent) cans' worth.")
+            Text("That's \(Volume.total(wrapped.totalOunces)), or about \(wrapped.cansEquivalent) cans' worth.")
                 .font(.title3)
                 .foregroundStyle(p.secondary)
                 .wrappedReveal(3)
@@ -147,11 +147,11 @@ struct WrappedSlideView: View {
             Spacer()
             WrappedEyebrow(text: "By volume", color: p.accent).wrappedReveal(0)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                CountingNumber(target: wrapped.gallons, decimals: 1)
+                CountingNumber(target: Volume.large(wrapped.totalOunces).value, decimals: Volume.usesMetric ? 0 : 1)
                     .font(.wrappedHero(110))
                     .minimumScaleFactor(0.4)
                     .lineLimit(1)
-                Text("gallons").font(.title.bold())
+                Text(Volume.large(wrapped.totalOunces).unit).font(.title.bold())
             }
             .wrappedReveal(1)
             Text(volumeComparison)
@@ -390,7 +390,7 @@ struct WrappedSlideView: View {
                     Text(wrapped.drinkShortPlural).font(.wrappedHero(36))
                 }
                 .wrappedReveal(2)
-                Text("\(day.ounces, format: .number.precision(.fractionLength(0))) oz in one day. We're not judging. We're impressed.")
+                Text("\(Volume.day(day.ounces)) in one day. We're not judging. We're impressed.")
                     .font(.title3)
                     .foregroundStyle(p.secondary)
                     .wrappedReveal(3)

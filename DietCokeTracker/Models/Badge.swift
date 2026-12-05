@@ -25,9 +25,16 @@ struct Badge: Identifiable, Codable, Equatable {
 
     /// Returns the description with {drink} placeholder replaced by the brand's short name
     func description(for brand: BeverageBrand) -> String {
-        description
+        var text = description
             .replacingOccurrences(of: "{drink}", with: brand.shortName)
             .replacingOccurrences(of: "{drinks}", with: "\(brand.shortName)s")
+        // Volume badges are earned in ounces; show the goal in the person's unit.
+        if Volume.usesMetric,
+           let range = text.range(of: #"\d+\+ ounces"#, options: .regularExpression),
+           let ounces = Double(text[range].prefix { $0.isNumber }) {
+            text.replaceSubrange(range, with: "\(Volume.total(ounces))+")
+        }
+        return text
     }
 }
 

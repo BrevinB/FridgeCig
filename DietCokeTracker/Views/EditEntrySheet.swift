@@ -79,7 +79,7 @@ struct EditEntrySheet: View {
                             }
 
                             HStack(spacing: 4) {
-                                Text("\(String(format: "%.0f", entry.ounces)) oz")
+                                Text(Volume.drink(entry.ounces))
                                     .font(.subheadline)
                                     .foregroundColor(.dietCokeDarkSilver)
 

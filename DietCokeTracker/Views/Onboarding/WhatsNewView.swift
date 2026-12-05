@@ -96,6 +96,38 @@ struct WhatsNewRelease: Identifiable {
 
     /// Releases in reverse chronological order — newest first.
     static let allReleases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.5.2", features: [
+            WhatsNewFeature(
+                icon: "gift.fill",
+                iconColor: .red,
+                title: "FridgeCig Wrapped 2026",
+                description: "Your year in Diet Coke: your total, longest streak, peak hour and sipper type. Tap the red card on Home, open through January 31."
+            ),
+            WhatsNewFeature(
+                icon: "lock.open.fill",
+                iconColor: .pink,
+                title: "New Here? Unlock Yours",
+                description: "Log 10 drinks this December and your Wrapped unlocks. Home shows your progress."
+            ),
+            WhatsNewFeature(
+                icon: "drop.fill",
+                iconColor: .teal,
+                title: "Metric Units",
+                description: "See your drinks in milliliters and liters. It follows your region automatically, or pick a unit in Settings."
+            ),
+            WhatsNewFeature(
+                icon: "square.and.arrow.up",
+                iconColor: .blue,
+                title: "Share Any Day",
+                description: "Tap Past days on Home, then swipe or long-press any drink to share it."
+            ),
+            WhatsNewFeature(
+                icon: "chart.bar.fill",
+                iconColor: .purple,
+                title: "Stats in the Tab Bar",
+                description: "Stats moved into the tab bar. Cans now live under More."
+            )
+        ]),
         WhatsNewRelease(version: "2.5.0", features: [
             WhatsNewFeature(
                 icon: "camera.fill",

@@ -99,7 +99,7 @@ struct GraphWidgetMediumView: View {
                     .font(.caption)
                     .fontWeight(.medium)
                 Spacer()
-                Text("\(Int(entry.totals.ounces)) oz")
+                Text(Volume.total(entry.totals.ounces))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -156,10 +156,10 @@ struct GraphWidgetLargeView: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(Int(entry.totals.ounces))")
+                    Text(Volume.totalParts(entry.totals.ounces).value)
                         .font(.system(.title, design: .rounded, weight: .bold))
                         .foregroundStyle(entry.configuration.barColor.secondaryColor)
-                    Text("total oz")
+                    Text("total \(Volume.totalParts(entry.totals.ounces).unit)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

@@ -104,7 +104,7 @@ struct SelectedDrinkPreview: View {
                     )
 
                     HStack(spacing: 3) {
-                        Text("\(displayOunces, format: .number.precision(.fractionLength(1))) oz")
+                        Text(Volume.drink(displayOunces))
                             .font(.caption)
                             .fontWeight(.medium)
                             .foregroundColor(secondaryTextColor)

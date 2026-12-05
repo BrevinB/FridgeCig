@@ -142,8 +142,8 @@ struct TodaySummaryCard: View {
 
     private var bottomStats: some View {
         HStack(spacing: 24) {
-            stat(value: String(format: "%.0f", store.todayOunces), label: "OUNCES",
-                 accessibility: "\(Int(store.todayOunces)) ounces today")
+            stat(value: Volume.dayParts(store.todayOunces).value, label: Volume.dayUnitName.uppercased(),
+                 accessibility: "\(Volume.drinkSpoken(store.todayOunces)) today")
             divider
             stat(value: String(format: "%.1f", store.averagePerDay), label: "AVG/DAY",
                  accessibility: "\(String(format: "%.1f", store.averagePerDay)) average per day")

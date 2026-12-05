@@ -140,7 +140,7 @@ struct EntryShareLayout: View {
                 Spacer()
 
                 // Size badge
-                Text("\(Int(entry.ounces))oz")
+                Text(Volume.drink(entry.ounces))
                     .font(.system(size: 32, weight: .bold, design: .rounded))
                     .foregroundColor(.white)
                     .padding(.horizontal, 20)
@@ -272,7 +272,7 @@ struct EntryShareLayout: View {
                     .font(.system(size: 44, weight: .semibold))
                     .foregroundColor(accentColor)
 
-                Text("\(Int(entry.ounces)) oz")
+                Text(Volume.drink(entry.ounces))
                     .font(.system(size: 72, weight: .heavy, design: .rounded))
                     .foregroundColor(theme.primaryTextColor)
                     .padding(.top, 16)

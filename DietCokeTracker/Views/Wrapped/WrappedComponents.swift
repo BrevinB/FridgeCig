@@ -139,7 +139,10 @@ struct WrappedEyebrow: View {
 struct WrappedEntryCard: View {
     let year: Int
     let isNew: Bool
+    var justUnlocked = false
     let action: () -> Void
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -167,7 +170,7 @@ struct WrappedEntryCard: View {
                                 .foregroundStyle(Color.dietCokeRed)
                         }
                     }
-                    Text("Your year in sips, streaks and cans")
+                    Text(justUnlocked ? "Unlocked! Tap to watch your year" : "Your year in sips, streaks and cans")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.85))
                 }
@@ -188,50 +191,150 @@ struct WrappedEntryCard: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             )
-            .shadow(color: Color.dietCokeRed.opacity(0.3), radius: 10, y: 5)
+            .shadow(color: Color.dietCokeRed.opacity(justUnlocked ? 0.55 : 0.3), radius: justUnlocked ? 16 : 10, y: 5)
+            .scaleEffect(pulse ? 1.03 : 1)
         }
         .buttonStyle(.plain)
+        .task(id: justUnlocked) {
+            // The parent sets justUnlocked in its own onAppear, which can run after ours.
+            guard justUnlocked, !reduceMotion else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.5).repeatCount(3, autoreverses: true)) { pulse = true }
+            try? await Task.sleep(for: .milliseconds(1200))
+            withAnimation(.easeOut(duration: 0.2)) { pulse = false }
+        }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Your \(String(year)) Wrapped\(isNew ? ", new" : "")")
+        .accessibilityLabel("Your \(String(year)) Wrapped\(justUnlocked ? ", just unlocked" : isNew ? ", new" : "")")
         .accessibilityHint("Plays your year in review")
+    }
+}
+
+// MARK: - Locked card
+
+/// Shown in December to people who haven't logged enough yet, so new installs
+/// see Wrapped and have a reason to keep logging.
+struct WrappedLockedCard: View {
+    let year: Int
+    let count: Int
+
+    private var remaining: Int { max(WrappedAvailability.minimumDrinks - count, 0) }
+    private var fraction: Double { min(Double(count) / Double(WrappedAvailability.minimumDrinks), 1) }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(.white.opacity(0.18))
+                    .frame(width: 52, height: 52)
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Unlock your \(String(year)) Wrapped")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Text(remaining == 1 ? "Log 1 more DC to unlock it" : "Log \(remaining) more DCs to unlock it")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.85))
+                HStack(spacing: 8) {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.22))
+                            Capsule().fill(.white)
+                                .frame(width: max(geo.size.width * fraction, fraction > 0 ? 6 : 0))
+                        }
+                    }
+                    .frame(height: 6)
+                    Text("\(min(count, WrappedAvailability.minimumDrinks))/\(WrappedAvailability.minimumDrinks)")
+                        .font(.caption.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                }
+            }
+        }
+        .padding(16)
+        .background(
+            ZStack {
+                WrappedPalette.red.background
+                Circle().fill(.white.opacity(0.10)).frame(width: 120).offset(x: 130, y: -40)
+                Circle().fill(.white.opacity(0.07)).frame(width: 70).offset(x: 70, y: 38)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        )
+        .shadow(color: Color.dietCokeRed.opacity(0.3), radius: 10, y: 5)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(String(year)) Wrapped locked. \(count) of \(WrappedAvailability.minimumDrinks) Diet Cokes logged. Log \(remaining) more to unlock it.")
     }
 }
 
 // MARK: - Launcher
 
 /// Shows the entry card when a Wrapped is available and presents the story.
+/// In December, people below the minimum see a locked progress card instead.
 /// Drop into any screen inside the app's environment.
 struct WrappedEntryPoint: View {
     @EnvironmentObject private var store: DrinkStore
+    @EnvironmentObject private var reviewService: ReviewPromptService
     let source: String
     @State private var presented: WrappedYearItem?
     @State private var isNew = false
+    @State private var justUnlocked = false
     #if DEBUG
     @AppStorage(WrappedDebugProfile.storageKey) private var debugProfile: WrappedDebugProfile = .off
     #endif
 
-    /// The year to offer, or nil when the card should stay hidden.
-    private var offeredYear: Int? {
+    private enum CardState: Equatable {
+        case hidden
+        case locked(year: Int, count: Int)
+        case ready(year: Int)
+    }
+
+    private var state: CardState {
         #if DEBUG
         // Debug profile: always show, even outside Dec/Jan.
         if debugProfile != .off {
-            return WrappedAvailability.year() ?? Calendar.current.component(.year, from: Date())
+            return .ready(year: WrappedAvailability.year() ?? Calendar.current.component(.year, from: Date()))
         }
         #endif
-        guard let year = WrappedAvailability.year(),
-              WrappedAvailability.drinkCount(in: year, entries: store.entries) >= WrappedAvailability.minimumDrinks
-        else { return nil }
-        return year
+        guard let year = WrappedAvailability.year() else { return .hidden }
+        let count = WrappedAvailability.drinkCount(in: year, entries: store.entries)
+        if count >= WrappedAvailability.minimumDrinks { return .ready(year: year) }
+        // In January new drinks count toward next year, so there's nothing to unlock.
+        return WrappedAvailability.canStillUnlock(year) ? .locked(year: year, count: count) : .hidden
     }
 
     var body: some View {
-        if let year = offeredYear {
-            WrappedEntryCard(year: year, isNew: isNew) {
+        switch state {
+        case .hidden:
+            EmptyView()
+        case .locked(let year, let count):
+            WrappedLockedCard(year: year, count: count)
+                .onAppear { WrappedAvailability.setWasLocked(year, true) }
+                .transition(.scale(scale: 0.95).combined(with: .opacity))
+        case .ready(let year):
+            WrappedEntryCard(year: year, isNew: isNew, justUnlocked: justUnlocked) {
                 presented = WrappedYearItem(year: year)
                 TelemetryService.wrappedOpened(year: year, source: source)
             }
-            .onAppear { isNew = !WrappedAvailability.hasSeen(year) }
-            .fullScreenCover(item: $presented, onDismiss: { isNew = !WrappedAvailability.hasSeen(year) }) { item in
+            .onAppear {
+                isNew = !WrappedAvailability.hasSeen(year)
+                // Crossed the minimum since the locked card was last shown: celebrate once.
+                if WrappedAvailability.wasLocked(year) {
+                    WrappedAvailability.setWasLocked(year, false)
+                    justUnlocked = true
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                }
+            }
+            .transition(.scale(scale: 0.95).combined(with: .opacity))
+            .fullScreenCover(item: $presented, onDismiss: {
+                isNew = !WrappedAvailability.hasSeen(year)
+                justUnlocked = false
+                if WrappedAvailability.hasFinished(year) {
+                    reviewService.checkForReviewAfterPositiveMoment()
+                }
+            }) { item in
                 WrappedContainerView(year: item.year)
             }
         }

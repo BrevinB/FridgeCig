@@ -6,7 +6,7 @@ struct CustomOuncesSection: View {
     let defaultOunces: Double
 
     private var ouncesValidation: EntryValidator.ValidationResult {
-        guard let oz = Double(customOuncesText) else {
+        guard let oz = Volume.ounces(fromInputText: customOuncesText) else {
             return .valid()
         }
         return EntryValidator.validateOunces(oz)
@@ -22,7 +22,7 @@ struct CustomOuncesSection: View {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     useCustomOunces.toggle()
                     if useCustomOunces && customOuncesText.isEmpty {
-                        customOuncesText = String(format: "%.1f", defaultOunces)
+                        customOuncesText = Volume.inputText(fromOunces: defaultOunces)
                     }
                 }
             } label: {
@@ -48,7 +48,7 @@ struct CustomOuncesSection: View {
                         .foregroundColor(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Text("Min: \(Int(EntryValidator.minOuncesPerEntry)) oz • Max: \(Int(EntryValidator.maxOuncesPerEntry)) oz")
+                    Text("Min: \(Volume.drink(EntryValidator.minOuncesPerEntry)) • Max: \(Volume.drink(EntryValidator.maxOuncesPerEntry))")
                         .font(.caption2)
                         .foregroundColor(.dietCokeDarkSilver)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -66,7 +66,7 @@ struct CustomOuncesSection: View {
                                     .stroke(hasError ? Color.red : Color.dietCokeRed.opacity(0.3), lineWidth: hasError ? 2 : 1)
                             )
 
-                        Text("oz")
+                        Text(Volume.inputUnit)
                             .font(.headline)
                             .foregroundColor(.dietCokeDarkSilver)
                     }
@@ -110,7 +110,7 @@ struct QuickOzButton: View {
 
     var body: some View {
         Button {
-            customOuncesText = String(format: "%.1f", resultingOunces)
+            customOuncesText = Volume.inputText(fromOunces: resultingOunces)
         } label: {
             Text(label)
                 .font(.caption)
@@ -122,7 +122,7 @@ struct QuickOzButton: View {
                 .foregroundColor(.dietCokeCharcoal)
                 .cornerRadius(8)
         }
-        .accessibilityLabel("\(label) of default, \(String(format: "%.1f", resultingOunces)) ounces")
+        .accessibilityLabel("\(label) of default, \(Volume.drinkSpoken(resultingOunces))")
     }
 }
 

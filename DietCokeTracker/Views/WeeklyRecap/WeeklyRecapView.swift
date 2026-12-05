@@ -146,7 +146,7 @@ struct RecapStatsCard: View {
             ], spacing: 16) {
                 StatItem(
                     icon: "flask.fill",
-                    value: "\(String(format: "%.0f", recap.totalOunces)) oz",
+                    value: Volume.total(recap.totalOunces),
                     label: "Total Volume"
                 )
 

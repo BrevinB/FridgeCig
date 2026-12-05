@@ -195,7 +195,7 @@ struct WeeklyRecapCardView: View {
 
                 // Stats row
                 HStack(spacing: 20) {
-                    MiniStat(value: "\(String(format: "%.0f", recap.totalOunces))oz", label: "Total", theme: theme)
+                    MiniStat(value: Volume.total(recap.totalOunces), label: "Total", theme: theme)
 
                     if recap.streakStatus.currentStreak > 0 {
                         MiniStat(value: "\(recap.streakStatus.currentStreak)", label: "Streak", theme: theme, icon: "flame.fill")

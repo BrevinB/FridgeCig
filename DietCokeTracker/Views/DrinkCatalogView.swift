@@ -249,7 +249,7 @@ private struct DrinkCatalogRow: View {
                     .foregroundColor(.dietCokeCharcoal)
 
                 HStack(spacing: 8) {
-                    Text("\(type.ounces, format: .number.precision(.fractionLength(1)))oz")
+                    Text(Volume.drink(type.ounces))
                         .font(.caption)
                         .foregroundColor(.dietCokeDarkSilver)
 

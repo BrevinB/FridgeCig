@@ -132,7 +132,7 @@ extension WeeklyRecap: ShareableContent {
 
     var shareStats: [ShareStat] {
         var stats: [ShareStat] = [
-            ShareStat(label: "Total Volume", value: "\(Int(totalOunces)) oz", icon: "drop.fill"),
+            ShareStat(label: "Total Volume", value: Volume.total(totalOunces), icon: "drop.fill"),
             ShareStat(label: "Daily Avg", value: String(format: "%.1f", averagePerDay), icon: "chart.bar.fill")
         ]
 
@@ -164,7 +164,7 @@ extension DrinkEntry: ShareableContent {
     }
 
     var shareValue: String {
-        "\(Int(ounces)) oz"
+        Volume.drink(ounces)
     }
 
     var shareIcon: String {

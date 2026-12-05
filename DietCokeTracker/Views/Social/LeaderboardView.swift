@@ -329,7 +329,7 @@ private struct LeaderboardCategoryChip: View {
             HStack(spacing: 6) {
                 Image(systemName: category.icon)
                     .font(.caption)
-                Text(category.rawValue)
+                Text(category.displayName)
                     .font(.subheadline)
                     .fontWeight(.medium)
             }

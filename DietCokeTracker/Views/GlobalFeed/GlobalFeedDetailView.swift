@@ -231,10 +231,7 @@ struct GlobalFeedDetailView: View {
             HStack(spacing: 6) {
                 if let drinkType = item.payload.drinkType {
                     if let ounces = item.payload.drinkOunces, ounces != drinkType.ounces {
-                        let ozText = ounces.truncatingRemainder(dividingBy: 1) == 0
-                            ? "\(Int(ounces)) oz"
-                            : String(format: "%.1f oz", ounces)
-                        Text("\(drinkType.displayName) · \(ozText)")
+                        Text("\(drinkType.displayName) · \(Volume.drink(ounces))")
                             .font(.caption)
                             .foregroundColor(.dietCokeDarkSilver)
                     } else {
@@ -340,9 +337,7 @@ struct GlobalFeedDetailView: View {
                         Image(systemName: "drop.fill")
                             .font(.system(size: 10))
                             .foregroundColor(.blue)
-                        Text(ounces.truncatingRemainder(dividingBy: 1) == 0
-                             ? "\(Int(ounces)) oz"
-                             : String(format: "%.1f oz", ounces))
+                        Text(Volume.drink(ounces))
                             .font(.caption)
                             .fontWeight(.medium)
                             .foregroundColor(.dietCokeCharcoal)

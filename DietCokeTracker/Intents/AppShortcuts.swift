@@ -16,9 +16,9 @@ struct ShowTodayCountIntent: AppIntent {
         if count == 0 {
             return .result(dialog: "You haven't had any DC's today yet.")
         } else if count == 1 {
-            return .result(dialog: "You've had 1 DC today (\(Int(ounces)) oz).")
+            return .result(dialog: "You've had 1 DC today (\(Volume.day(ounces))).")
         } else {
-            return .result(dialog: "You've had \(count) DC's today (\(Int(ounces)) oz).")
+            return .result(dialog: "You've had \(count) DC's today (\(Volume.day(ounces))).")
         }
     }
 }

@@ -54,10 +54,10 @@ struct MinimalAccessoryRectangularView: View {
 
                 // Ounces
                 VStack(alignment: .center, spacing: 0) {
-                    Text("\(Int(entry.todayOunces))")
+                    Text(Volume.dayParts(entry.todayOunces).value)
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundStyle(.secondary)
-                    Text("oz")
+                    Text(Volume.dayUnit)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -86,7 +86,7 @@ struct MinimalAccessoryInlineView: View {
 
     var body: some View {
         if entry.isPremium {
-            Label("\(entry.todayCount) DCs • \(Int(entry.todayOunces)) oz", systemImage: "cup.and.saucer.fill")
+            Label("\(entry.todayCount) DCs • \(Volume.day(entry.todayOunces))", systemImage: "cup.and.saucer.fill")
         } else {
             Label("FridgeCig Pro", systemImage: "crown.fill")
         }

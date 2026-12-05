@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct StateCansView: View {
+    /// Pushed inside another NavigationStack (the More tab).
+    var isPushed = false
     @EnvironmentObject var store: StateCanStore
     @EnvironmentObject var themeManager: ThemeManager
     @Environment(\.colorScheme) private var colorScheme
@@ -32,7 +34,7 @@ struct StateCansView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        OwnNavigationStack(enabled: !isPushed) {
             ScrollView {
                 VStack(spacing: 20) {
                     StateCanProgressHeader(

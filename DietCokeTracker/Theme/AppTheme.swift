@@ -172,22 +172,29 @@ struct ThemePreviewSwatch: View {
                     }
                 }
 
+                // One line, so a long name like "Midnight" doesn't wrap and
+                // push its circle out of line with the others.
                 Text(theme.displayName)
                     .font(.caption)
                     .fontWeight(.medium)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundColor(isLocked ? .secondary : .primary)
 
-                if theme.isPremium && !isPremium {
-                    Text("PRO")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(
-                            Capsule()
-                                .fill(Color.orange)
-                        )
-                }
+                // Always laid out (hidden when not needed) so every option
+                // is the same height and the row stays aligned.
+                let showsPro = theme.isPremium && !isPremium
+                Text("PRO")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule()
+                            .fill(Color.orange)
+                    )
+                    .opacity(showsPro ? 1 : 0)
+                    .accessibilityHidden(!showsPro)
             }
         }
         .buttonStyle(.plain)

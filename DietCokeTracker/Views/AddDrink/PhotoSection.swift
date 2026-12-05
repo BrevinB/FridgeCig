@@ -12,12 +12,12 @@ struct PhotoSection: View {
     var specialEdition: SpecialEdition? = nil
     var customOunces: Double? = nil
     var rating: DrinkRating? = nil
-    /// Called with what the photo looks like once it's accepted, or nil when
-    /// the photo is removed or nothing could be told from it.
-    var onSuggestion: ((DrinkPhotoSuggestion?) -> Void)? = nil
 
     @StateObject private var verificationService = ImageVerificationService()
     @State private var pendingPhoto: UIImage?
+    /// The photo being checked in the background; the check's result is
+    /// dropped if the user has retaken or removed it by then.
+    @State private var checkingPhoto: UIImage?
     @State private var showingVerificationAlert = false
     @State private var verificationMessage = ""
 
@@ -49,37 +49,13 @@ struct PhotoSection: View {
             verifyPhoto(photo)
         }
         .alert("Not a DC?", isPresented: $showingVerificationAlert) {
-            Button("Use Anyway", role: .destructive) {
-                if let photo = pendingPhoto {
-                    capturedPhoto = photo
-                }
-                pendingPhoto = nil
-                onSuggestion?(nil)
-            }
+            Button("Use Anyway", role: .destructive) {}
             Button("Retake", role: .cancel) {
-                pendingPhoto = nil
-                showingCamera = true
+                withAnimation(.easeInOut(duration: 0.2)) { capturedPhoto = nil }
+                openCamera()
             }
         } message: {
             Text(verificationMessage)
-        }
-        .overlay {
-            if verificationService.isVerifying {
-                ZStack {
-                    Color.black.opacity(0.3)
-                        .clipShape(RoundedRectangle(cornerRadius: 24))
-                    VStack(spacing: 12) {
-                        ProgressView()
-                            .scaleEffect(1.2)
-                        Text("Checking your drink...")
-                            .font(.caption)
-                            .foregroundColor(.white)
-                    }
-                    .padding()
-                    .background(.ultraThinMaterial)
-                    .cornerRadius(12)
-                }
-            }
         }
     }
 
@@ -118,6 +94,24 @@ struct PhotoSection: View {
                 .foregroundColor(.white)
                 .padding(16)
             }
+            .overlay(alignment: .topLeading) {
+                // Small and out of the way: the form stays usable while the
+                // photo is checked.
+                if checkingPhoto != nil {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.mini).tint(.white)
+                        Text("Checking…")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(12)
+                    .transition(.opacity)
+                    .accessibilityLabel("Checking your photo")
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 8) {
                     photoButton("Retake", systemImage: "camera.fill", action: openCamera)
@@ -125,8 +119,8 @@ struct PhotoSection: View {
                     photoButton("Remove", systemImage: "xmark") {
                         withAnimation(.easeInOut(duration: 0.2)) {
                             capturedPhoto = nil
+                            checkingPhoto = nil
                         }
-                        onSuggestion?(nil)
                     }
                 }
                 .padding(12)
@@ -152,22 +146,24 @@ struct PhotoSection: View {
         }
     }
 
+    /// Shows the photo right away and checks it in the background, so the
+    /// check never blocks logging.
     private func verifyPhoto(_ photo: UIImage) {
-        guard ImageVerificationService.isAvailable else {
+        withAnimation(.easeInOut(duration: 0.2)) {
             capturedPhoto = photo
-            pendingPhoto = nil
-            onSuggestion?(nil)
-            return
         }
+        pendingPhoto = nil
 
+        guard ImageVerificationService.isAvailable else { return }
+
+        withAnimation(.easeInOut(duration: 0.2)) { checkingPhoto = photo }
         Task {
             let result = await verificationService.verifyImage(photo)
+            // Retaken or removed while we were looking: ignore this result.
+            guard checkingPhoto === photo, capturedPhoto === photo else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { checkingPhoto = nil }
 
-            if result.isValid {
-                capturedPhoto = photo
-                pendingPhoto = nil
-                onSuggestion?(result.suggestion)
-            } else {
+            if !result.isValid {
                 verificationMessage = result.message
                 showingVerificationAlert = true
             }

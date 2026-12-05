@@ -59,7 +59,7 @@ struct QuickAddButton: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
 
-                        Text("\(type.ounces, format: .number.precision(.fractionLength(0))) oz")
+                        Text(Volume.drink(type.ounces))
                             .font(.caption.weight(.medium))
                             .foregroundColor(.dietCokeSilver)
                     }

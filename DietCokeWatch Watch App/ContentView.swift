@@ -64,7 +64,7 @@ struct TodayCard: View {
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 16) {
-                Label("\(Int(ounces)) oz", systemImage: "drop.fill")
+                Label(Volume.day(ounces), systemImage: "drop.fill")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
 

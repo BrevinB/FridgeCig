@@ -24,13 +24,15 @@ struct SettingsView: View {
     @State private var showingHealthKitPaywall = false
 
     var body: some View {
-        NavigationStack {
+        // Pushed from the More tab, the More stack already provides navigation.
+        OwnNavigationStack(enabled: !hidesDoneButton) {
             List {
                 SubscriptionSection()
                 NotificationsSection()
                 AppearanceSection()
                 HealthSection(showingHealthKitPaywall: $showingHealthKitPaywall)
                 DefaultBeverageSection()
+                UnitsSection()
                 DataPrivacySection(
                     showingDeleteConfirmation: $showingDeleteConfirmation,
                     showingDeleteError: $showingDeleteError,

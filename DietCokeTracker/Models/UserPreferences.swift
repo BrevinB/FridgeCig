@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Combine
+import WidgetKit
 
 @MainActor
 class UserPreferences: ObservableObject {
@@ -21,6 +22,14 @@ class UserPreferences: ObservableObject {
 
     @Published var defaultBrand: BeverageBrand {
         didSet { saveBrand() }
+    }
+
+    /// Display unit for volumes. Stored in the app group so widgets follow it.
+    @Published var volumeUnit: VolumeUnit {
+        didSet {
+            sharedDefaults?.set(volumeUnit.rawValue, forKey: VolumeUnit.storageKey)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     @Published var hasCompletedOnboarding: Bool {
@@ -109,6 +118,8 @@ class UserPreferences: ObservableObject {
         } else {
             self.defaultBrand = .dietCoke
         }
+
+        self.volumeUnit = VolumeUnit.current
 
         // Load other preferences
         self.lastSeenVersion = defaults?.string(forKey: lastSeenVersionKey) ?? ""

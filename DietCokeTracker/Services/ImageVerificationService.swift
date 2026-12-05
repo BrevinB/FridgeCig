@@ -14,7 +14,6 @@ class ImageVerificationService: ObservableObject {
         let confidence: Double
         let message: String
         let detectedLabels: [String]
-        var suggestion: DrinkPhotoSuggestion? = nil
     }
 
     /// Exact Vision classifier labels that mean a drink is in the photo.
@@ -91,14 +90,13 @@ class ImageVerificationService: ObservableObject {
         return true
     }
 
-    /// Verify that an image likely contains a beverage, and suggest which
-    /// drink it is when the on-device model can tell.
+    /// Verify that an image likely contains a beverage.
     func verifyImage(_ image: UIImage) async -> VerificationResult {
         isVerifying = true
         defer { isVerifying = false }
 
-        // Upright and small: Vision and the model ignore UIImage orientation,
-        // and a full-resolution photo only slows them down.
+        // Upright and small: Vision ignores UIImage orientation,
+        // and a full-resolution photo only slows it down.
         guard let cgImage = Self.preparedImage(image) else {
             return VerificationResult(
                 isValid: true,
@@ -107,22 +105,6 @@ class ImageVerificationService: ObservableObject {
                 detectedLabels: []
             )
         }
-
-        #if canImport(FoundationModels)
-        if #available(iOS 27.0, *), let analysis = await DrinkPhotoAnalyzer.analyze(cgImage) {
-            let result = VerificationResult(
-                isValid: analysis.containsDrink,
-                confidence: analysis.containsDrink ? 0.9 : 0.1,
-                message: analysis.containsDrink
-                    ? "Looks like a drink!"
-                    : "We couldn't spot a drink in this one. 📸",
-                detectedLabels: [],
-                suggestion: analysis.suggestion
-            )
-            lastVerificationResult = result
-            return result
-        }
-        #endif
 
         let result = await Self.classify(cgImage)
         lastVerificationResult = result
@@ -141,9 +123,8 @@ class ImageVerificationService: ObservableObject {
             .cgImage
     }
 
-    /// Fallback for devices without the on-device model: whole-image
-    /// classification. It can't locate the drink, so it only rejects a photo
-    /// when nothing drink-related shows up at all.
+    /// Whole-image classification. It can't locate the drink, so it only
+    /// rejects a photo when nothing drink-related shows up at all.
     nonisolated private static func classify(_ cgImage: CGImage) async -> VerificationResult {
         await withCheckedContinuation { continuation in
             let request = VNClassifyImageRequest { request, error in
