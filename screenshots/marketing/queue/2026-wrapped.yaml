@@ -1,0 +1,93 @@
+# FridgeCig Wrapped 2026 launch campaign. Wrapped shipped in 2.5.1 (out Dec 3).
+#
+# Slides: screenshots/marketing/campaigns/wrapped-2026/*.html → out/*.png
+# App captures (sample data, screenshot rig): screenshots/marketing/captures/wrapped-2026/
+account: fridgecig
+posts:
+  - at: 2026-12-05 12:00
+    type: carousel
+    media:
+      - "../campaigns/wrapped-2026/out/launch-1.png"
+      - "../campaigns/wrapped-2026/out/launch-2.png"
+      - "../campaigns/wrapped-2026/out/launch-3.png"
+      - "../campaigns/wrapped-2026/out/launch-4.png"
+      - "../campaigns/wrapped-2026/out/launch-5.png"
+      - "../campaigns/wrapped-2026/out/launch-6.png"
+    caption: |
+      FridgeCig Wrapped is here. Your 2026, in Diet Coke. 🥤🎁
+
+      Every DC you logged this year, counted:
+      🔢 your big number (and how many cans' worth)
+      🔥 your longest streak
+      🕒 the hour the fridge door opened most
+      🏷️ your sipper type
+
+      Update FridgeCig and tap the red card on Home. It's open through January 31 for anyone with 10+ DCs logged this year.
+
+      Swipe 👉 then show us yours. Link in bio.
+
+      #FridgeCig #DietCoke #DietCokeAddict #DCAddict #fridgecigarette
+
+  - at: 2026-12-05 18:00
+    type: story
+    media: "../campaigns/wrapped-2026/out/launch-story.png"
+
+  - at: 2026-12-07 12:30
+    type: image
+    media: "../campaigns/wrapped-2026/out/sipper-types.png"
+    caption: |
+      Wrapped gave you a sipper type. Which one did you get? 👇
+
+      🔥 The Unbroken: rain or shine, you showed up
+      🗂️ The Collector: if it dropped, you found it
+      ⛲ The Fountain Connoisseur: you know which machines hit
+      ❤️ The Loyalist: found your format, never looked back
+      🌙 The Night Owl: late-night cans hit different
+      🌅 The Breakfast Club: your day starts with a crack and a fizz
+      🕒 The 3PM Ritualist: already reaching for the fridge
+      🧭 The Explorer: cans, bottles, fountains, freestyle
+      💧 The Steady Sipper: a reliable, crisp, well-earned habit
+
+      Comment yours. We don't judge. We just track.
+
+      Free on the App Store · link in bio
+
+      #FridgeCig #DietCoke #DietCokeTok #SodaTok #IndieApp
+
+  - at: 2026-12-09 15:00
+    type: image
+    media: "../campaigns/wrapped-2026/out/share-card.png"
+    caption: |
+      One card. Your whole year. 📇
+
+      At the end of FridgeCig Wrapped you get a card with your total, go-to drink, longest streak, peak month, your hour and your sipper type, ready to share straight from the app.
+
+      Post yours and tag us. We want to see the big numbers. 👀
+
+      Free on the App Store · link in bio
+
+      #FridgeCig #DietCoke #DCAddict #DietCokeAddict #fridgecigarette
+
+  - at: 2026-12-11 12:00
+    type: image
+    media: "../campaigns/wrapped-2026/out/honest-recap.png"
+    caption: |
+      Your music recap is cute. Your Diet Coke recap is honest. 🥤
+
+      No skips, no guilty pleasures to hide. Just every can, every fountain run and every 3PM fridge trip of 2026.
+
+      FridgeCig Wrapped is open now. Link in bio.
+
+      #FridgeCig #DietCoke #DietCokeTok #SodaTok #fridgecigarette
+
+  - at: 2027-01-26 12:00
+    type: image
+    media: "../campaigns/wrapped-2026/out/last-call.png"
+    caption: |
+      Last call: FridgeCig Wrapped 2026 closes January 31. ⏳
+
+      Haven't watched yours yet? Open FridgeCig and tap the red card on Home or Stats. Then grab your share card before it's gone.
+
+      Free on the App Store · link in bio
+
+      #FridgeCig #DietCoke #DietCokeAddict #DCAddict #IndieApp

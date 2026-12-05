@@ -2,26 +2,26 @@
   "today": {
     "file": "today.png",
     "about": "today's count, streak and recent drinks",
-    "captured": "2026-11-15"
+    "captured": "2026-11-29"
   },
   "badges": {
     "file": "badges.png",
-    "about": "badge collection with rarities",
-    "captured": "2026-11-15"
+    "about": "badge collection (28 of 89 earned). Tile color = rarity: Common badges are GRAY even when earned (First Sip, Getting Started), Uncommon green, Rare blue, Epic purple, Legendary orange. Locked badges show a lock/dimmed icon.",
+    "captured": "2026-11-29"
   },
   "cans": {
     "file": "cans.png",
     "about": "state cans map/collection",
-    "captured": "2026-11-15"
+    "captured": "2026-11-29"
   },
   "stats": {
     "file": "stats.png",
     "about": "drink stats and charts",
-    "captured": "2026-11-15"
+    "captured": "2026-11-29"
   },
   "history": {
     "file": "history.png",
     "about": "drink history log",
-    "captured": "2026-11-15"
+    "captured": "2026-11-29"
   }
 }

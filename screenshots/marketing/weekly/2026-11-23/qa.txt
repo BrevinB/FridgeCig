@@ -1,0 +1,8 @@
+OK
+
+I opened all 9 images and checked them against the captions and the app. Nothing needs fixing before they go out:
+- **Numbers:** they match the app's own screens. The History stats are 34 days, 73 drinks and 1208 oz, with the 9:30, 12:15 and 4:45 drinks the caption mentions. The badge count of 29 of 89 matches `captures/latest/badges.png`. The note in `index.json` that says 28 of 89 is just out of date.
+- **Badges:** the names, descriptions and rarities match `Badge.swift`. Turkey & Soda is Rare, Creature of Habit is Rare, the other three weekend badges are Common, and Holiday Creamy Vanilla and Holiday Season are both Epic.
+- **Dates:** Thanksgiving 2026 falls on Thursday, Nov 26, so the "this Thursday", "today only" and "long weekend" wording all line up.
+- **Layout:** no text is cut off, overlapping or covered by the phone screenshots, and I found no misspellings. On `2026-11-28-holiday-cans.png` the phone runs off the bottom edge and replaces the usual footer, but no text is lost, so it looks intentional.
+- **Small quirk you may want to change:** the Weekend Warrior icon is a calendar showing "JUL 17", which looks a bit odd in a November post.

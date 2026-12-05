@@ -1,0 +1,2 @@
+ISSUES
+2026-12-02-dc-advent-calendar.png: the four drink icons are thin black outlines on the red background. Everything else in the set is white, so they're hard to see and look like a styling bug. They also sit under a large empty red area between the headline and the icons, so the post looks unfinished.
