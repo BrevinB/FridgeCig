@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FridgeCig</string>
+    <string name="widget_today_name">Today\'s count</string>
+    <string name="widget_today_description">Today\'s drinks and streak, with one-tap logging</string>
+</resources>
