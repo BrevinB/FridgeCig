@@ -6,7 +6,7 @@
 -- Every user is a Supabase anonymous auth user (no sign-in screen). auth.uid()
 -- is the identity; legacy CloudKit user IDs are kept for the migration claim.
 
-create extension if not exists pg_trgm;
+create extension if not exists pg_trgm with schema extensions;
 
 -- ---------------------------------------------------------------------------
 -- Profiles (CloudKit UserIdentity + UserProfile, merged)
@@ -48,7 +48,7 @@ create table public.profiles (
     updated_at               timestamptz not null default now()
 );
 
-create index profiles_display_name_trgm on public.profiles using gin (display_name gin_trgm_ops);
+create index profiles_display_name_trgm on public.profiles using gin (display_name extensions.gin_trgm_ops);
 create index profiles_weekly on public.profiles (weekly_drinks desc) where is_public and not is_suspicious;
 create index profiles_monthly on public.profiles (monthly_drinks desc) where is_public and not is_suspicious;
 create index profiles_all_time on public.profiles (all_time_drinks desc) where is_public and not is_suspicious;
@@ -66,7 +66,9 @@ create table public.friend_connections (
     status        public.friend_status not null default 'pending',
     created_at    timestamptz not null default now(),
     accepted_at   timestamptz,
-    check (requester_id <> target_id)
+    blocked_by    uuid references public.profiles(id) on delete cascade,
+    check (requester_id <> target_id),
+    check ((status = 'blocked') = (blocked_by is not null))
 );
 -- One connection per pair, whichever direction it was made in.
 create unique index friend_pair on public.friend_connections (least(requester_id, target_id), greatest(requester_id, target_id));
@@ -165,15 +167,18 @@ create policy profiles_insert on public.profiles for insert to authenticated wit
 create policy profiles_update on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 create policy profiles_delete on public.profiles for delete to authenticated using (id = auth.uid());
 
--- Clients may not set the migration claim or premium flag themselves.
+-- Clients may not set the migration claim or premium flag themselves; the
+-- service role (edge functions / RevenueCat webhook) owns those.
 create or replace function public.protect_profile_columns() returns trigger
 language plpgsql as $$
 begin
     if auth.role() = 'authenticated' then
         if tg_op = 'INSERT' then
             new.legacy_cloudkit_user_id := null;
+            new.is_premium := false;
         else
             new.legacy_cloudkit_user_id := old.legacy_cloudkit_user_id;
+            new.is_premium := old.is_premium;
         end if;
     end if;
     new.updated_at := now();
@@ -189,13 +194,14 @@ create policy friends_read on public.friend_connections for select to authentica
 create policy friends_insert on public.friend_connections for insert to authenticated
     with check (requester_id = auth.uid() and status = 'pending');
 create policy friends_update on public.friend_connections for update to authenticated
-    using (auth.uid() in (requester_id, target_id))
+    using (auth.uid() in (requester_id, target_id) and (status <> 'blocked' or blocked_by = auth.uid()))
     with check (
         (status = 'accepted' and target_id = auth.uid())
-        or status = 'blocked'
+        or (status = 'blocked' and blocked_by = auth.uid())
     );
+-- Either side can unfriend/decline; only the blocker can lift a block.
 create policy friends_delete on public.friend_connections for delete to authenticated
-    using (auth.uid() in (requester_id, target_id));
+    using (auth.uid() in (requester_id, target_id) and (status <> 'blocked' or blocked_by = auth.uid()));
 
 -- The update policy checks the new row, so without this the target of a request
 -- could rewrite requester_id and "accept" a friendship for someone else.
@@ -205,8 +211,15 @@ begin
     if new.requester_id <> old.requester_id or new.target_id <> old.target_id then
         raise exception 'friend connection endpoints are immutable';
     end if;
+    -- Accepting is only valid from a pending request; a block can't be turned into a friendship.
     if new.status = 'accepted' and old.status <> 'accepted' then
+        if old.status <> 'pending' then
+            raise exception 'only pending requests can be accepted';
+        end if;
         new.accepted_at := now();
+    end if;
+    if new.status <> 'blocked' then
+        new.blocked_by := null;
     end if;
     return new;
 end $$;
@@ -221,7 +234,12 @@ create policy activities_read on public.activities for select to authenticated u
         or (visibility = 'Public' and is_global_photo)
     ))
 );
-create policy activities_write on public.activities for insert to authenticated with check (user_id = auth.uid());
+-- photo_path must be in the poster's own folder, or a post could point at someone
+-- else's private photo and make it readable via the storage policy below.
+create policy activities_write on public.activities for insert to authenticated with check (
+    user_id = auth.uid()
+    and (photo_path is null or photo_path like auth.uid()::text || '/%')
+);
 create policy activities_delete on public.activities for delete to authenticated using (user_id = auth.uid());
 
 create policy cheers_read on public.cheers for select to authenticated using (
@@ -309,3 +327,19 @@ begin
     on conflict do nothing;
 end $$;
 revoke execute on function public.adopt_legacy_connections(uuid, text) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Grants. RLS decides rows; these decide which roles reach the tables at all.
+-- Anonymous *auth* users have the `authenticated` role; the `anon` role
+-- (no session) gets nothing.
+-- ---------------------------------------------------------------------------
+revoke all on public.profiles, public.friend_connections, public.activities, public.cheers,
+    public.content_reports, public.push_tokens, public.legacy_friend_connections from anon;
+revoke all on public.legacy_friend_connections from authenticated;
+grant select, insert, update, delete on public.profiles, public.friend_connections,
+    public.activities, public.cheers, public.push_tokens to authenticated;
+grant insert on public.content_reports to authenticated;
+revoke execute on function public.are_friends(uuid, uuid), public.is_blocked(uuid, uuid),
+    public.friends_leaderboard(text) from public, anon;
+grant execute on function public.are_friends(uuid, uuid), public.is_blocked(uuid, uuid),
+    public.friends_leaderboard(text) to authenticated;

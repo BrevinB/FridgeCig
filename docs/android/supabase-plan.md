@@ -32,9 +32,13 @@ friends. Personal data does not move:
 4. Keep the CloudKit public DB readable for a release or two, then retire it.
 
 Files:
+- Project: **FridgeCig** (`xxhnejegeyxyxwxfxhyq`, us-east-2). Linked via `supabase link`; apply new
+  migrations with `supabase db push --remote`.
 - `supabase/migrations/20261204000000_public_social_schema.sql`: tables, RLS, leaderboard RPC,
-  storage buckets, legacy staging. Syntax-checked with the Postgres parser (pglast); **not yet applied
-  to a database**.
+  storage buckets, legacy staging. `20261207000000_private_helpers.sql` moves the friendship helpers
+  to a non-API `private` schema. **Both applied 2026-12-07**, and verified live with 32 RLS checks
+  (throwaway anonymous users: profile ownership, private profiles, friend request/accept/block,
+  block can't be undone by the blocked side, photo-path hijack, reports write-only, staging closed).
 - `supabase/functions/claim-legacy-identity/index.ts`: scaffold, not yet deployed or run against CloudKit.
 
 ## Security model (RLS) in short
@@ -49,8 +53,8 @@ Files:
 
 ## Open questions for you
 
-- Who blocked whom isn't recorded (blocked is symmetric). Fine for hiding; add `blocked_by` if the UI
-  needs "unblock".
+- Blocks record `blocked_by`; only the blocker can lift a block.
+- `is_premium` can't be set by clients. A RevenueCat webhook → edge function should set it.
 - Push: needs APNs key + FCM project; a DB webhook on `activities`/`friend_connections` → edge function.
 - Global photo moderation: iOS runs Vision on-device; for Android either ML Kit on-device or an edge
   function with a moderation API before `is_global_photo` posts are visible.
