@@ -18,6 +18,7 @@ struct StatsView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 20) {
                     // Hero Card
@@ -31,6 +32,12 @@ struct StatsView: View {
 
                     // Weekly chart
                     WeeklyChartSection()
+
+                    // Pro: money, patterns and monthly recaps
+                    SpendingSection()
+                        .id("proCards")
+                    InsightsSection()
+                    MonthlyRecapsSection()
 
                     // Favorite types
                     FavoriteTypesSection()
@@ -74,6 +81,14 @@ struct StatsView: View {
                         showStreakUpsell = true
                     }
                 }
+                #if DEBUG && targetEnvironment(simulator)
+                if UserDefaults.standard.bool(forKey: "scrollToPro") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        proxy.scrollTo("proCards", anchor: .top)
+                    }
+                }
+                #endif
+            }
             }
         }
     }

@@ -276,6 +276,7 @@
 		CC100000000000000000001A /* AddDrink */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = AddDrink; sourceTree = "<group>"; };
 		CC100000000000000000001D /* Home */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Home; sourceTree = "<group>"; };
 		CC2026000000000000000001 /* Wrapped */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Wrapped; sourceTree = "<group>"; };
+		CC2027000000000000000001 /* Pro */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Pro; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -405,6 +406,7 @@
 				237342D02F21D184007CD14A /* MilestoneCard */,
 				237342D72F21D184007CD14A /* WeeklyRecap */,
 				CC2026000000000000000001 /* Wrapped */,
+				CC2027000000000000000001 /* Pro */,
 				23CA15E72F1AF9C7000C7B43 /* Subscription */,
 				23CA15B62F19EC8E000C7B43 /* Social */,
 				23CA15B12F19EC86000C7B43 /* EditEntrySheet.swift */,
@@ -558,6 +560,7 @@
 				CC100000000000000000001A /* AddDrink */,
 				CC100000000000000000001D /* Home */,
 				CC2026000000000000000001 /* Wrapped */,
+				CC2027000000000000000001 /* Pro */,
 			);
 			name = DietCokeTracker;
 			productName = DietCokeTracker;
@@ -1065,6 +1068,7 @@
 		A8000002 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Silver AppIcon-Midnight AppIcon-Neon AppIcon-Forest AppIcon-Sunset";
 				ASSETCATALOG_COMPILER_APPICON_NAME = fridgecig;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = DietCokeTracker/DietCokeTracker.entitlements;
@@ -1103,6 +1107,7 @@
 		A8000003 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Silver AppIcon-Midnight AppIcon-Neon AppIcon-Forest AppIcon-Sunset";
 				ASSETCATALOG_COMPILER_APPICON_NAME = fridgecig;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = DietCokeTracker/DietCokeTracker.entitlements;

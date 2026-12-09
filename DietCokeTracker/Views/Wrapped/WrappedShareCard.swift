@@ -5,22 +5,23 @@ import SwiftUI
 /// rendered image captures the "before" state.
 struct WrappedShareCard: View {
     let wrapped: YearWrapped
+    var style: RecapCardStyle = .midnight
 
     static let size = CGSize(width: 360, height: 640)
 
-    private let fg = Color.white
-    private let dim = Color.white.opacity(0.68)
-    private let red = Color(red: 0.98, green: 0.22, blue: 0.27)
+    private var fg: Color { style.palette.foreground }
+    private var dim: Color { style.palette.foreground.opacity(0.68) }
+    private var red: Color { style.accent }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("FRIDGECIG WRAPPED")
+                Text(wrapped.isMonthRecap ? "FRIDGECIG RECAP" : "FRIDGECIG WRAPPED")
                     .font(.system(size: 11, weight: .heavy, design: .rounded))
                     .tracking(2)
                     .foregroundStyle(dim)
                 Spacer()
-                Text(String(wrapped.year))
+                Text(wrapped.periodTitle?.uppercased() ?? String(wrapped.year))
                     .font(.system(size: 11, weight: .heavy, design: .rounded))
                     .tracking(2)
                     .foregroundStyle(red)
@@ -70,7 +71,7 @@ struct WrappedShareCard: View {
                     .font(.system(size: 20, weight: .bold))
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(red))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(style == .midnight || style == .red ? .white : style.palette.colors.first ?? .white)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("SIPPER TYPE")
                         .font(.system(size: 9, weight: .heavy, design: .rounded))
@@ -85,7 +86,7 @@ struct WrappedShareCard: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.08)))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(fg.opacity(0.08)))
 
             Spacer(minLength: 16)
 
@@ -104,7 +105,7 @@ struct WrappedShareCard: View {
         // Background, not a ZStack sibling: the oversized glow must not widen the layout.
         .background {
             ZStack {
-                WrappedPalette.midnight.background
+                style.palette.background
                 backdrop
             }
         }
@@ -126,7 +127,7 @@ struct WrappedShareCard: View {
         if let streak = wrapped.longestStreak, streak.length > 1 {
             tiles.append(StatTile(label: "Longest streak", value: "\(streak.length) days"))
         }
-        if let month = wrapped.peakMonthName {
+        if !wrapped.isMonthRecap, let month = wrapped.peakMonthName {
             tiles.append(StatTile(label: "Peak month", value: month))
         }
         if wrapped.showsTiming, let hour = wrapped.peakHourText {
@@ -160,7 +161,7 @@ struct WrappedShareCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(fg.opacity(0.08)))
     }
 
     /// Big red arc and a few static bubbles, so the card reads as FridgeCig at a glance.
@@ -172,7 +173,7 @@ struct WrappedShareCard: View {
                 .offset(x: 150, y: -230)
             ForEach(Array(Self.bubbles.enumerated()), id: \.offset) { _, b in
                 Circle()
-                    .stroke(.white.opacity(0.14), lineWidth: 1.2)
+                    .stroke(fg.opacity(0.14), lineWidth: 1.2)
                     .frame(width: b.2, height: b.2)
                     .offset(x: b.0, y: b.1)
             }
@@ -185,8 +186,8 @@ struct WrappedShareCard: View {
 
     /// Renders the card to a 1080×1920 image.
     @MainActor
-    static func render(_ wrapped: YearWrapped) -> UIImage? {
-        let renderer = ImageRenderer(content: WrappedShareCard(wrapped: wrapped))
+    static func render(_ wrapped: YearWrapped, style: RecapCardStyle = .midnight) -> UIImage? {
+        let renderer = ImageRenderer(content: WrappedShareCard(wrapped: wrapped, style: style))
         renderer.scale = 3
         renderer.proposedSize = ProposedViewSize(size)
         return renderer.uiImage

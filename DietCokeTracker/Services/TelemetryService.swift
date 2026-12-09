@@ -65,8 +65,13 @@ enum TelemetryService {
         signal("AddDrink.opened")
     }
 
-    static func paywallViewed() {
-        signal("Paywall.viewed")
+    static func paywallViewed(highlight: String? = nil) {
+        signal("Paywall.viewed", parameters: ["highlight": highlight ?? "none"])
+    }
+
+    /// Someone tapped a locked Pro preview.
+    static func proGateTapped(_ feature: String) {
+        signal("Pro.gateTapped", parameters: ["feature": feature])
     }
 
     static func drinkLogged(entry: DrinkEntry, hasPhoto: Bool, visibility: PostVisibility, totalDrinks: Int) {

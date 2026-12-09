@@ -10,6 +10,8 @@ struct PaywallView: View {
     @State private var selectedPackage: Package?
     @State private var errorMessage: String?
     @State private var animateHero = false
+    /// The feature someone tapped to get here; shown first.
+    var highlight: ProFeature? = nil
 
     private var streakDays: Int { store.streakDays }
     private var totalDrinks: Int { store.allTimeCount }
@@ -24,6 +26,7 @@ struct PaywallView: View {
                         VStack(spacing: 16) {
                             heroSection
                             featureCarousel
+                            everythingInPro
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
@@ -46,7 +49,7 @@ struct PaywallView: View {
             }
         }
         .onAppear {
-            TelemetryService.paywallViewed()
+            TelemetryService.paywallViewed(highlight: highlight?.rawValue)
             autoSelectPackage()
             withAnimation(.easeOut(duration: 0.8).delay(0.2)) {
                 animateHero = true
@@ -83,7 +86,22 @@ struct PaywallView: View {
                     .opacity(animateHero ? 1 : 0)
 
                 VStack(spacing: 6) {
-                    if streakDays > 0 {
+                    if let highlight {
+                        Image(systemName: highlight.icon)
+                            .font(.system(size: 40, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 92, height: 92)
+                            .background(
+                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                    .fill(LinearGradient(colors: highlight.gradient, startPoint: .topLeading, endPoint: .bottomTrailing))
+                            )
+                            .scaleEffect(animateHero ? 1.0 : 0.5)
+
+                        Text(highlight.title)
+                            .font(.system(size: 30, weight: .black, design: .rounded))
+                            .foregroundColor(.dietCokeCharcoal)
+                            .multilineTextAlignment(.center)
+                    } else if streakDays > 0 {
                         Image(systemName: "flame.fill")
                             .font(.system(size: 44))
                             .foregroundStyle(
@@ -134,6 +152,9 @@ struct PaywallView: View {
     }
 
     private var heroMessage: String {
+        if let highlight {
+            return highlight.subtitle
+        }
         if streakDays >= 7 {
             return "Your \(streakDays)-day streak deserves protection."
         } else if streakDays > 0 {
@@ -147,10 +168,13 @@ struct PaywallView: View {
 
     // MARK: - Feature Carousel
 
-    private let features: [(icon: String, title: String, subtitle: String, gradient: [Color])] = [
-        ("paintpalette.fill", "Premium Themes", "Midnight, Neon, Forest & Sunset.\nMake the app yours.", [.purple, .pink]),
-        ("snowflake", "Streak Freezes", "3 per month. Auto-activates\nwhen you miss a day.", [.cyan, .blue]),
-    ]
+    /// The tapped feature first, then the headline features.
+    private var features: [ProFeature] {
+        let headline: [ProFeature] = [.spending, .insights, .recaps, .appIcons, .widgets, .themes]
+        guard let highlight else { return headline }
+        // The hero already shows the highlighted feature.
+        return headline.filter { $0 != highlight }
+    }
 
     @State private var currentFeature = 0
 
@@ -182,6 +206,40 @@ struct PaywallView: View {
                 }
             }
         }
+    }
+
+    // MARK: - Everything in Pro
+
+    private var everythingInPro: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Everything in Pro")
+                .font(.headline)
+                .foregroundColor(.dietCokeCharcoal)
+            ForEach(ProFeature.allCases) { feature in
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: feature.icon)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(LinearGradient(colors: feature.gradient, startPoint: .topLeading, endPoint: .bottomTrailing))
+                        )
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(feature.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.dietCokeCharcoal)
+                        Text(feature.subtitle)
+                            .font(.caption)
+                            .foregroundColor(.dietCokeDarkSilver)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 12)
     }
 
     // MARK: - Purchase Section
@@ -309,7 +367,7 @@ struct PaywallView: View {
             return "Start with \(intro.localizedPriceString)"
         }
 
-        if streakDays > 0 {
+        if highlight == nil && streakDays > 0 {
             return "Protect My Streak"
         }
 

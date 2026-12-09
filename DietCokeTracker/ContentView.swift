@@ -367,6 +367,7 @@ enum MoreDestination: Hashable {
 
 struct MoreTabView: View {
     @Binding var path: [MoreDestination]
+    @EnvironmentObject private var purchaseService: PurchaseService
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -386,10 +387,13 @@ struct MoreTabView: View {
         }
     }
 
-    private func row(_ destination: MoreDestination, title: String, systemImage: String) -> some View {
+    private func row(_ destination: MoreDestination, title: String, systemImage: String, isPro: Bool = false) -> some View {
         NavigationLink(value: destination) {
             Label {
-                Text(title).fontWeight(.medium)
+                HStack {
+                    Text(title).fontWeight(.medium)
+                    if isPro && !purchaseService.isPremium { ProTag() }
+                }
             } icon: {
                 Image(systemName: systemImage).foregroundStyle(Color.dietCokeRed)
             }

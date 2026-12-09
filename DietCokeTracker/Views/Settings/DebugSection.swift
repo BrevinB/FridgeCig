@@ -9,6 +9,8 @@ struct DebugSection: View {
     @EnvironmentObject var friendService: FriendConnectionService
     @EnvironmentObject var identityService: IdentityService
     @EnvironmentObject var cloudKitManager: CloudKitManager
+    @EnvironmentObject var purchaseService: PurchaseService
+    @State private var simulatePro = PurchaseService.simulatesPro
 
     @State private var debugTestUserCode: String?
     @State private var isCreatingTestUser = false
@@ -24,6 +26,7 @@ struct DebugSection: View {
 
     var body: some View {
         Group {
+            proSection
             screenshotSection
             wrappedSection
             debugTools
@@ -89,6 +92,33 @@ struct DebugSection: View {
             Text("App Store Screenshots")
         } footer: {
             Text("Populates realistic data optimized for App Store screenshots: 14-day streak, badges, activity feed, and friends.")
+        }
+    }
+
+    private var proSection: some View {
+        Section {
+            // Custom binding, not onChange: only a real tap should change Pro.
+            Toggle(isOn: Binding(
+                get: { simulatePro },
+                set: { on in
+                    simulatePro = on
+                    Task { await purchaseService.setSimulatedPro(on) }
+                }
+            )) {
+                HStack(spacing: 12) {
+                    Image(systemName: "crown.fill").foregroundColor(.orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Simulate Pro").fontWeight(.semibold)
+                        Text(purchaseService.isPremium ? "Pro is on" : "Free")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("Pro")
+        } footer: {
+            Text("Unlocks every Pro feature in this debug build, widgets and Watch included. Turning it off goes back to your real RevenueCat status. Never ships: debug builds only.")
         }
     }
 

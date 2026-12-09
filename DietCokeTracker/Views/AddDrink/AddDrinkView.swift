@@ -21,6 +21,7 @@ struct AddDrinkView: View {
     @State private var showSpecialEditions = false
     @State private var useCustomOunces = false
     @State private var customOuncesText: String = ""
+    @State private var priceText: String = ""
     @State private var selectedRating: DrinkRating? = nil
     /// nil = now
     @State private var drinkTime: Date? = nil
@@ -116,6 +117,8 @@ struct AddDrinkView: View {
                             customOuncesText: $customOuncesText,
                             defaultOunces: selectedType.ounces
                         )
+
+                        PriceInputSection(priceText: $priceText, type: selectedType)
 
                         NoteInputView(note: $note)
                     }
@@ -314,6 +317,7 @@ struct AddDrinkView: View {
             rating: selectedRating,
             photo: capturedPhoto,
             stateCode: entryStateCode,
+            price: PriceBook.parse(priceText),
             visibility: visibility,
             timestamp: timestamp
         )

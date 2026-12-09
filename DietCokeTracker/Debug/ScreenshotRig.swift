@@ -31,6 +31,7 @@ struct ScreenshotRigModifier: ViewModifier {
     @Binding var showingWhatsNew: Bool
     @State private var didRun = false
     @State private var wrappedDemo: YearWrapped?
+    @State private var paywallDemo = false
 
     static var isActive: Bool {
         UserDefaults.standard.bool(forKey: "screenshotDemo")
@@ -41,6 +42,11 @@ struct ScreenshotRigModifier: ViewModifier {
         .fullScreenCover(item: $wrappedDemo) { wrapped in
             let slide = UserDefaults.standard.string(forKey: "wrappedDemo").flatMap(WrappedSlide.init(rawValue:))
             WrappedStoryView(wrapped: wrapped, startAt: slide, autoplay: false)
+        }
+        .sheet(isPresented: $paywallDemo) {
+            // -paywall spending|insights|recaps|appIcons|any
+            let key = UserDefaults.standard.string(forKey: "paywall")
+            PaywallView(highlight: ProFeature.allCases.first { "\($0)" == key })
         }
         .task {
             guard Self.isActive, !didRun else { return }
@@ -61,6 +67,9 @@ struct ScreenshotRigModifier: ViewModifier {
             }
             if UserDefaults.standard.string(forKey: "wrappedDemo") != nil {
                 wrappedDemo = WrappedSampleData.make()
+            }
+            if UserDefaults.standard.string(forKey: "paywall") != nil {
+                paywallDemo = true
             }
             print("FC-RIG: screenshot demo ready, tab=\(selectedTab)")
         }

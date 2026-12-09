@@ -96,7 +96,7 @@ struct WeeklyRecapSheet: View {
                             HStack(spacing: 8) {
                                 Image(systemName: "star.fill")
                                     .foregroundColor(.orange)
-                                Text("Premium unlocks 8 extra themes, stickers, and more formats")
+                                Text("Pro adds card themes and stickers, plus spending, deeper stats, monthly recaps and more")
                                     .font(.caption)
                                     .foregroundColor(.dietCokeDarkSilver)
                             }
