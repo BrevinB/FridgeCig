@@ -44,7 +44,8 @@ enum WrappedSlide: String, Identifiable, CaseIterable {
         allCases.filter { slide in
             switch slide {
             case .brands: return w.brands.count > 1
-            case .timing: return w.peakHour != nil
+            case .consistency: return w.showsConsistency
+            case .timing: return w.showsTiming
             case .biggestDay: return (w.biggestDay?.count ?? 0) > 1
             case .collection: return !w.specialEditions.isEmpty || !w.statesCollected.isEmpty
             case .ratings: return w.ratedCount >= 5
@@ -136,6 +137,13 @@ struct WrappedSlideView: View {
                 .font(.title3)
                 .foregroundStyle(p.secondary)
                 .wrappedReveal(3)
+            if wrapped.importedDrinks > 0 {
+                Label("Includes \(wrapped.importedDrinks) you added from before FridgeCig", systemImage: "square.and.arrow.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(p.secondary)
+                    .padding(.top, 4)
+                    .wrappedReveal(4)
+            }
             Spacer()
         }
     }
@@ -204,7 +212,9 @@ struct WrappedSlideView: View {
                         .font(.wrappedHero(64))
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
-                    Text("days with at least one \(wrapped.drinkShortPlural.dropLast())")
+                    Text(wrapped.importedDrinks > 0
+                         ? "days logged in FridgeCig"
+                         : "days with at least one \(wrapped.drinkShortPlural.dropLast())")
                         .font(.headline)
                         .foregroundStyle(p.secondary)
                 }

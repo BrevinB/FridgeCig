@@ -37,6 +37,7 @@ struct DrinkLoggedSheet: View {
     @State private var isJoiningLeaderboard = false
     @State private var leaderboardJoined = false
     @State private var leaderboardJoinFailed = false
+    @State private var showingICloudHelp = false
     @AppStorage("hasDismissedLeaderboardPrompt") private var hasDismissedLeaderboardPrompt = false
 
     private var brand: BeverageBrand { celebration.entry.brand }
@@ -159,6 +160,9 @@ struct DrinkLoggedSheet: View {
             }
         }
         .presentationDragIndicator(.hidden)
+        .sheet(isPresented: $showingICloudHelp) {
+            ICloudSignInSheet(onReady: joinLeaderboard)
+        }
         .sheet(isPresented: $showingShareSheet) {
             SharePreviewSheet(
                 content: celebration.entry,
@@ -179,6 +183,13 @@ struct DrinkLoggedSheet: View {
         !leaderboardName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isJoiningLeaderboard
     }
 
+    private var leaderboardJoinErrorText: String {
+        if case .cloudKitUnavailable = identityService.error {
+            return "Sign in to iCloud to join the leaderboard."
+        }
+        return "Couldn't join right now. Try again from Social."
+    }
+
     private func joinLeaderboard() {
         guard canJoinLeaderboard else { return }
         let name = leaderboardName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -193,6 +204,9 @@ struct DrinkLoggedSheet: View {
                     editedName: name != suggestedLeaderboardName
                 )
                 withAnimation { leaderboardJoined = true }
+            } catch IdentityService.IdentityError.cloudKitUnavailable {
+                leaderboardJoinFailed = true
+                showingICloudHelp = true
             } catch {
                 leaderboardJoinFailed = true
             }
@@ -256,7 +270,7 @@ struct DrinkLoggedSheet: View {
 
                 HStack {
                     if leaderboardJoinFailed {
-                        Text("Couldn't join right now. Try again from Social.")
+                        Text(leaderboardJoinErrorText)
                             .font(.caption)
                             .foregroundColor(.red)
                     }

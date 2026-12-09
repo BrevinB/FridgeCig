@@ -25,7 +25,7 @@ class IdentityService: ObservableObject {
         var errorDescription: String? {
             switch self {
             case .cloudKitUnavailable:
-                return "iCloud is not available. Your data will be stored locally."
+                return "Sign in to iCloud to create a profile. Open Settings, tap your name, then iCloud, and make sure FridgeCig is turned on."
             case .saveFailed(let error):
                 return "Failed to save: \(error.localizedDescription)"
             case .fetchFailed(let error):
@@ -118,26 +118,50 @@ class IdentityService: ObservableObject {
         return "\(adjectives.randomElement()!)\(nouns.randomElement()!)\(Int.random(in: 10...99))"
     }
 
+    /// Creates a new identity and its public profile. Requires iCloud: a profile that
+    /// only exists on the device shows a friend code nobody can look up, so creation
+    /// fails (and nothing is kept) unless both the private identity record and the
+    /// public UserProfile record are saved.
     func createIdentity(displayName: String) async throws {
-        let friendCode = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8).uppercased())
-        let identity = UserIdentity(displayName: displayName, friendCode: friendCode)
-        currentIdentity = identity
-        saveLocalIdentity(identity)
+        error = nil
 
-        if cloudKitManager.isAvailable {
-            do {
-                try await saveIdentityToCloud(identity)
-                await fetchOrCreateProfile()
-            } catch {
-                if currentProfile == nil {
-                    currentProfile = UserProfile(from: identity)
-                }
-                AppLogger.identity.error("Cloud sync failed during creation, continuing with local: \(error.localizedDescription)")
-            }
-        } else {
-            currentProfile = UserProfile(from: identity)
+        // Re-check rather than trusting the status from launch: the user may have
+        // signed in or out of iCloud since then.
+        await cloudKitManager.checkAccountStatus()
+        guard cloudKitManager.isAvailable else {
+            error = .cloudKitUnavailable
+            throw IdentityError.cloudKitUnavailable
         }
 
+        let friendCode = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8).uppercased())
+        let identity = UserIdentity(displayName: displayName, friendCode: friendCode)
+
+        do {
+            try await saveIdentityToCloud(identity)
+        } catch {
+            AppLogger.identity.error("Identity save failed during creation: \(error.localizedDescription)")
+            self.error = .saveFailed(error)
+            throw IdentityError.saveFailed(error)
+        }
+
+        currentIdentity = identity
+        do {
+            try await fetchOrCreateProfileThrowing()
+        } catch {
+            AppLogger.identity.error("Profile save failed during creation: \(error.localizedDescription)")
+            // Roll back so a retry starts clean instead of leaving a half-created identity.
+            if let recordID = identityRecordID {
+                try? await cloudKitManager.deleteFromPrivate(recordID: recordID)
+            }
+            currentIdentity = nil
+            currentProfile = nil
+            identityRecordID = nil
+            profileRecordID = nil
+            self.error = .saveFailed(error)
+            throw IdentityError.saveFailed(error)
+        }
+
+        saveLocalIdentity(identity)
         state = .ready
     }
 
@@ -265,22 +289,26 @@ class IdentityService: ObservableObject {
     }
 
     private func fetchOrCreateProfile() async {
-        guard let identity = currentIdentity else { return }
-
         do {
-            if let record = try await cloudKitManager.fetchUserProfile(byUserID: identity.userIDString) {
-                currentProfile = UserProfile(from: record)
-                profileRecordID = record.recordID
-            } else {
-                // Create new public profile
-                let profile = UserProfile(from: identity)
-                let record = profile.toCKRecord()
-                try await cloudKitManager.saveToPublic(record)
-                currentProfile = profile
-                profileRecordID = record.recordID
-            }
+            try await fetchOrCreateProfileThrowing()
         } catch {
             self.error = .fetchFailed(error)
+        }
+    }
+
+    private func fetchOrCreateProfileThrowing() async throws {
+        guard let identity = currentIdentity else { return }
+
+        if let record = try await cloudKitManager.fetchUserProfile(byUserID: identity.userIDString) {
+            currentProfile = UserProfile(from: record)
+            profileRecordID = record.recordID
+        } else {
+            // Create new public profile
+            let profile = UserProfile(from: identity)
+            let record = profile.toCKRecord()
+            try await cloudKitManager.saveToPublic(record)
+            currentProfile = profile
+            profileRecordID = record.recordID
         }
     }
 

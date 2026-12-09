@@ -115,6 +115,7 @@ private struct PreviewEnvironmentModifier: ViewModifier {
             .environmentObject(PreviewSamples.drinkStore(populated: populated))
             .environmentObject(PreviewSamples.badgeStore(populated: populated))
             .environmentObject(PreviewSamples.stateCanStore(populated: populated))
+            .environmentObject(ImportedTotalsStore())
             .environmentObject(PreviewSamples.userPreferences())
             .environmentObject(PreviewSamples.cloudKitManager)
             .environmentObject(PreviewSamples.identityService())

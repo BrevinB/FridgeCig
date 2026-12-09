@@ -96,6 +96,32 @@ struct WhatsNewRelease: Identifiable {
 
     /// Releases in reverse chronological order — newest first.
     static let allReleases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.5.3", features: [
+            WhatsNewFeature(
+                icon: "square.and.arrow.down.fill",
+                iconColor: .red,
+                title: "Bring Your Whole Year",
+                description: "Tracked before FridgeCig? Add your monthly totals from the link under the Wrapped card and they'll show up in your 2026 Wrapped."
+            ),
+            WhatsNewFeature(
+                icon: "bolt.fill",
+                iconColor: .orange,
+                title: "Catch Up Faster",
+                description: "Log several drinks back to back. No more waiting between each one."
+            ),
+            WhatsNewFeature(
+                icon: "clock.fill",
+                iconColor: .blue,
+                title: "Pick the Time",
+                description: "Had it earlier? Tap When on the add screen to set the day and time, up to a week back."
+            ),
+            WhatsNewFeature(
+                icon: "wrench.and.screwdriver.fill",
+                iconColor: .gray,
+                title: "Fixes",
+                description: "Deleting your account works again, and profile setup now helps you sign in to iCloud so friends can find you."
+            )
+        ]),
         WhatsNewRelease(version: "2.5.2", features: [
             WhatsNewFeature(
                 icon: "gift.fill",

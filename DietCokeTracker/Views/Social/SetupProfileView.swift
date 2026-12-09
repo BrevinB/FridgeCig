@@ -8,6 +8,7 @@ struct SetupProfileView: View {
     @State private var displayName = ""
     @State private var isCreating = false
     @State private var showError = false
+    @State private var showingICloudHelp = false
     @FocusState private var isNameFocused: Bool
 
     // Avatar state
@@ -148,7 +149,10 @@ struct SetupProfileView: View {
             .padding(.bottom, 32)
         }
         .background(Color(.systemGroupedBackground))
-        .alert("Error", isPresented: $showError) {
+        .sheet(isPresented: $showingICloudHelp) {
+            ICloudSignInSheet(onReady: createProfile)
+        }
+        .alert("Couldn't Create Profile", isPresented: $showError) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(identityService.error?.localizedDescription ?? "Something went wrong")
@@ -226,6 +230,8 @@ struct SetupProfileView: View {
                 } else if let emoji = selectedEmoji {
                     await setProfileEmoji(emoji)
                 }
+            } catch IdentityService.IdentityError.cloudKitUnavailable {
+                showingICloudHelp = true
             } catch {
                 showError = true
             }

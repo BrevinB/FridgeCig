@@ -107,6 +107,22 @@ enum TelemetryService {
         signal("Wrapped.completed", parameters: ["year": String(year), "slideCount": String(slideCount)])
     }
 
+    static func wrappedImportOpened(year: Int, source: String) {
+        signal("Wrapped.importOpened", parameters: ["year": String(year), "source": source])
+    }
+
+    static func wrappedImportSaved(year: Int, drinks: Int, months: Int) {
+        signal("Wrapped.importSaved", parameters: [
+            "year": String(year),
+            "drinks": String(drinks),
+            "months": String(months)
+        ])
+    }
+
+    static func wrappedImportFinished(year: Int, drinks: Int) {
+        signal("Wrapped.importFinished", parameters: ["year": String(year), "drinks": String(drinks)])
+    }
+
     static func wrappedShared(year: Int) {
         signal("Wrapped.shared", parameters: ["year": String(year)])
     }

@@ -12,7 +12,7 @@ struct AccountDeletionService {
         clearLocal: @MainActor @Sendable () -> Void
     ) async throws {
         try await deleteUserProfile(userID: userID)
-        try await deleteAllDrinkEntries(userID: userID)
+        try await deleteAllDrinkEntries()
         try await deleteAllFriendConnections(userID: userID)
         try await deleteAllActivityItemsAndPhotos(userID: userID)
         try await deleteAllProfilePhotos(userID: userID)
@@ -33,14 +33,17 @@ struct AccountDeletionService {
         }
     }
 
-    private func deleteAllDrinkEntries(userID: String) async throws {
-        let records = try await cloudKitManager.fetchFromPublic(
-            recordType: "DrinkEntry",
-            predicate: NSPredicate(format: "userID == %@", userID),
-            limit: 1000
-        )
-        for record in records {
-            try await cloudKitManager.deleteFromPublic(recordID: record.recordID)
+    /// Drink entries live only in the private database (DrinkSyncService), and the
+    /// DrinkEntry record type has no `userID` field. Querying the public database for
+    /// `userID == …` on DrinkEntry fails in production with "Unknown field 'userID'".
+    private func deleteAllDrinkEntries() async throws {
+        // fetchFromPrivate returns at most 500 records per call, so repeat until empty.
+        for _ in 0..<50 {
+            let records = try await cloudKitManager.fetchFromPrivate(recordType: DrinkEntry.recordType)
+            if records.isEmpty { return }
+            for record in records {
+                try await cloudKitManager.deleteFromPrivate(recordID: record.recordID)
+            }
         }
     }
 
@@ -122,6 +125,10 @@ struct AccountDeletionService {
         }
         let badgeRecords = try await cloudKitManager.fetchFromPrivate(recordType: "BadgeData")
         for record in badgeRecords {
+            try await cloudKitManager.deleteFromPrivate(recordID: record.recordID)
+        }
+        let importedRecords = try await cloudKitManager.fetchFromPrivate(recordType: "ImportedTotals")
+        for record in importedRecords {
             try await cloudKitManager.deleteFromPrivate(recordID: record.recordID)
         }
     }

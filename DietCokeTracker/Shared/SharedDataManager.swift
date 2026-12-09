@@ -5,7 +5,7 @@ struct SharedDataManager {
     static let appGroupID = "group.co.brevinb.fridgecig"
     static let entriesKey = "DietCokeEntries"
     static let defaultBrandKey = "defaultBeverageBrand"
-    static let lastEntryTimeKey = "lastEntryTime"
+    static let recentAddTimesKey = "recentEntryAddTimes"
 
     /// Serial queue for coordinated access to shared data between app, widgets, and watch extension
     private static let accessQueue = DispatchQueue(label: "com.fridgecig.shareddata", qos: .userInitiated)
@@ -16,29 +16,47 @@ struct SharedDataManager {
 
     // MARK: - Rate Limiting
 
-    /// Minimum seconds between entries (2 minutes)
-    static let minimumEntryInterval: TimeInterval = 120
+    /// Several drinks can be added back to back (catching up at the end of the day),
+    /// but no more than `burstLimit` within `burstWindow`, so nobody can spam their
+    /// way up the leaderboard. Counts when drinks were *added*, not their drink time.
+    static let burstLimit = 5
+    static let burstWindow: TimeInterval = 10 * 60
+
+    /// Seconds until another drink can be added, or nil if one can be added now.
+    static func burstWait(addTimes: [Date], now: Date = Date()) -> TimeInterval? {
+        let recent = addTimes
+            .filter { $0 <= now && now.timeIntervalSince($0) < burstWindow }
+            .sorted()
+        guard recent.count >= burstLimit else { return nil }
+        // The oldest of the last `burstLimit` adds has to age out of the window.
+        let oldest = recent[recent.count - burstLimit]
+        return burstWindow - now.timeIntervalSince(oldest)
+    }
+
+    static func burstMessage(wait: TimeInterval) -> String {
+        let minutes = max(1, Int((wait / 60).rounded(.up)))
+        return "That's \(burstLimit) drinks in a few minutes! To keep the leaderboard fair, you can add more in \(minutes) min."
+    }
+
+    /// When the most recent drinks were added, from the app or a widget.
+    static func recentAddTimes() -> [Date] {
+        sharedDefaults?.array(forKey: recentAddTimesKey) as? [Date] ?? []
+    }
 
     /// Check if we can add a new entry (rate limiting)
     static func canAddEntry() -> (allowed: Bool, message: String?) {
-        guard let defaults = sharedDefaults else {
-            return (true, nil)
+        if let wait = burstWait(addTimes: recentAddTimes()) {
+            return (false, burstMessage(wait: wait))
         }
-
-        // Check minimum interval
-        if let lastTime = defaults.object(forKey: lastEntryTimeKey) as? Date {
-            let elapsed = Date().timeIntervalSince(lastTime)
-            if elapsed >= 0 && elapsed < minimumEntryInterval {
-                return (false, "Please wait a moment before adding another drink.")
-            }
-        }
-
         return (true, nil)
     }
 
     /// Record that an entry was just added
     static func recordEntryAdded() {
-        sharedDefaults?.set(Date(), forKey: lastEntryTimeKey)
+        let now = Date()
+        var times = recentAddTimes().filter { now.timeIntervalSince($0) < burstWindow }
+        times.append(now)
+        sharedDefaults?.set(Array(times.suffix(burstLimit * 2)), forKey: recentAddTimesKey)
     }
 
     // MARK: - User Preferences

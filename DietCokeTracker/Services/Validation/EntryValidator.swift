@@ -5,9 +5,6 @@ struct EntryValidator {
 
     // MARK: - Configuration
 
-    /// Minimum seconds between entries (2 minutes)
-    static let minimumEntryInterval: TimeInterval = 120
-
     /// Maximum ounces per single entry (1 gallon)
     static let maxOuncesPerEntry: Double = 128
 
@@ -17,21 +14,22 @@ struct EntryValidator {
     /// Maximum ounces allowed per day
     static let maxOuncesPerDay: Double = 500
 
-    /// Maximum hours in past for timestamp
-    static let maxHoursInPast: Int = 24
+    /// How far back a new drink can be dated (catching up on a few days).
+    /// Existing drinks can still be edited to any past date.
+    static let maxDaysInPast: Int = 7
 
     /// Maximum minutes in future for timestamp
     static let maxMinutesInFuture: Int = 5
 
-    /// Duplicate detection window in seconds (2 minutes)
-    static let duplicateWindowSeconds: TimeInterval = 120
+    /// Same drink added again within this many seconds is treated as an accidental double tap.
+    static let duplicateWindowSeconds: TimeInterval = 5
 
     // MARK: - Validation Result
 
     struct ValidationResult {
         let isValid: Bool
         let errorMessage: String?
-        /// Alert title. "Too Fast!" only fits the rate-limit and duplicate checks.
+        /// Alert title. "Slow Down!" only fits the rate-limit check.
         var errorTitle: String = "Can't Add Drink"
 
         static func valid() -> ValidationResult {
@@ -45,22 +43,15 @@ struct EntryValidator {
 
     // MARK: - Rate Limiting
 
-    /// Check if user can add a new entry based on rate limits
+    /// Allows a burst of drinks (see `SharedDataManager.burstLimit`), then asks for a short wait.
+    /// - Parameter recentAddTimes: when recent drinks were added (not their drink times).
     static func canAddEntry(
-        lastEntryTime: Date?,
+        recentAddTimes: [Date],
         now: Date = Date()
     ) -> ValidationResult {
-        // Check minimum interval between entries
-        if let lastTime = lastEntryTime {
-            let elapsed = now.timeIntervalSince(lastTime)
-            // A negative gap means the newest entry is stamped in the future
-            // (another device's clock, an edited time). Don't block on it, or
-            // the user is locked out until that time arrives.
-            if elapsed >= 0 && elapsed < minimumEntryInterval {
-                return .invalid("Please wait a moment before adding another drink.", title: "Too Fast!")
-            }
+        if let wait = SharedDataManager.burstWait(addTimes: recentAddTimes, now: now) {
+            return .invalid(SharedDataManager.burstMessage(wait: wait), title: "Slow Down!")
         }
-
         return .valid()
     }
 
@@ -69,14 +60,14 @@ struct EntryValidator {
     /// Validate that a timestamp is within acceptable bounds
     static func validateTimestamp(_ date: Date, now: Date = Date()) -> ValidationResult {
         let maxFutureDate = now.addingTimeInterval(TimeInterval(maxMinutesInFuture * 60))
-        let maxPastDate = now.addingTimeInterval(TimeInterval(-maxHoursInPast * 3600))
+        let maxPastDate = now.addingTimeInterval(TimeInterval(-maxDaysInPast * 86400))
 
         if date > maxFutureDate {
-            return .invalid("Time cannot be more than \(maxMinutesInFuture) minutes in the future")
+            return .invalid("Drinks can't be added in the future.")
         }
 
         if date < maxPastDate {
-            return .invalid("Time cannot be more than \(maxHoursInPast) hours in the past")
+            return .invalid("New drinks can be dated up to \(maxDaysInPast) days back.")
         }
 
         return .valid()
@@ -112,28 +103,23 @@ struct EntryValidator {
 
     // MARK: - Duplicate Detection
 
-    /// Check if entry would be a duplicate of recent entries
+    /// Catches an accidental double tap: the same drink added again within a few seconds.
+    /// Uses when entries were added (`createdAt`), so logging several identical drinks
+    /// while catching up is fine.
     static func isDuplicate(
         ounces: Double,
         type: DrinkType,
-        timestamp: Date,
         existingEntries: [DrinkEntry],
         now: Date = Date()
     ) -> ValidationResult {
         let windowStart = now.addingTimeInterval(-duplicateWindowSeconds)
-
-        // Only the last couple of minutes; future-stamped entries don't count.
-        let recentEntries = existingEntries.filter { entry in
-            entry.timestamp >= windowStart && entry.timestamp <= now
+        let doubleTap = existingEntries.contains { entry in
+            entry.createdAt >= windowStart && entry.createdAt <= now
+                && entry.type == type && entry.ounces == ounces
         }
-
-        for entry in recentEntries {
-            // Check for same ounces and type within window
-            if entry.ounces == ounces && entry.type == type {
-                return .invalid("Duplicate entry detected. Wait a few minutes before adding the same drink.", title: "Too Fast!")
-            }
+        if doubleTap {
+            return .invalid("You just added this drink. Had another? Add it again in a few seconds.", title: "Already Added")
         }
-
         return .valid()
     }
 

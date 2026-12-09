@@ -11,6 +11,7 @@ struct SettingsView: View {
     @EnvironmentObject var activityService: ActivityFeedService
     @EnvironmentObject var identityService: IdentityService
     @EnvironmentObject var store: DrinkStore
+    @EnvironmentObject var importedTotalsStore: ImportedTotalsStore
     @EnvironmentObject var themeManager: ThemeManager
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -132,6 +133,7 @@ struct SettingsView: View {
         let storeRef = store
         let friendServiceRef = friendService
         let activityServiceRef = activityService
+        let importedTotalsRef = importedTotalsStore
         let deletion = AccountDeletionService(cloudKitManager: cloudKitManager)
 
         Task {
@@ -149,6 +151,7 @@ struct SettingsView: View {
                     storeRef.clearAllData()
                     friendServiceRef.clearAllData()
                     activityServiceRef.clearAllData()
+                    importedTotalsRef.clearAll()
                 }
 
                 await MainActor.run {

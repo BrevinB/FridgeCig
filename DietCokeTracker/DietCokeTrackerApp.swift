@@ -11,6 +11,7 @@ struct DietCokeTrackerApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var badgeStore = BadgeStore()
     @StateObject private var stateCanStore = StateCanStore()
+    @StateObject private var importedTotalsStore = ImportedTotalsStore()
     @StateObject private var preferences = UserPreferences()
     @StateObject private var milestoneService = MilestoneCardService()
     @StateObject private var recapService = WeeklyRecapService()
@@ -72,6 +73,7 @@ struct DietCokeTrackerApp: App {
                 .environmentObject(store)
                 .environmentObject(badgeStore)
                 .environmentObject(stateCanStore)
+                .environmentObject(importedTotalsStore)
                 .environmentObject(preferences)
                 .environmentObject(cloudKitManager)
                 .environmentObject(identityService)
@@ -103,6 +105,7 @@ struct DietCokeTrackerApp: App {
                     store.syncService = drinkSyncService
                     badgeStore.cloudKitManager = cloudKitManager
                     stateCanStore.cloudKitManager = cloudKitManager
+                    importedTotalsStore.cloudKitManager = cloudKitManager
 
                     // Connect notification service to app delegate
                     appDelegate.notificationService = notificationService
@@ -112,6 +115,7 @@ struct DietCokeTrackerApp: App {
                     await store.performSync()
                     await badgeStore.performSync()
                     await stateCanStore.performSync()
+                    await importedTotalsStore.performSync()
                     badgeStore.checkStateCanBadges(collectedCount: stateCanStore.collectedCount)
 
                     // Load subscription offerings and check status
@@ -346,6 +350,7 @@ struct DietCokeTrackerApp: App {
                         await store.performSync()
                         await badgeStore.performSync()
                         await stateCanStore.performSync()
+                        await importedTotalsStore.performSync()
                         // Re-check state-can milestone badges in case sync brought
                         // in collections from another device that crossed a threshold.
                         badgeStore.checkStateCanBadges(collectedCount: stateCanStore.collectedCount)

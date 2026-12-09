@@ -22,6 +22,8 @@ struct AddDrinkView: View {
     @State private var useCustomOunces = false
     @State private var customOuncesText: String = ""
     @State private var selectedRating: DrinkRating? = nil
+    /// nil = now
+    @State private var drinkTime: Date? = nil
     @State private var capturedPhoto: UIImage? = nil
     @State private var showingCamera = false
     @State private var visibility: PostVisibility = .friends
@@ -90,6 +92,8 @@ struct AddDrinkView: View {
                         selectedType: $selectedType,
                         selectedCategory: $selectedCategory
                     )
+
+                    DrinkTimeSection(drinkTime: $drinkTime)
 
                     RatingSection(selectedRating: $selectedRating)
 
@@ -277,10 +281,12 @@ struct AddDrinkView: View {
 
     private func addDrink() {
         let customOz: Double? = useCustomOunces ? customOuncesValue : nil
+        let timestamp = drinkTime ?? Date()
 
         let validation = store.validateNewEntry(
             type: selectedType,
-            customOunces: customOz
+            customOunces: customOz,
+            timestamp: timestamp
         )
 
         if !validation.isValid {
@@ -308,7 +314,8 @@ struct AddDrinkView: View {
             rating: selectedRating,
             photo: capturedPhoto,
             stateCode: entryStateCode,
-            visibility: visibility
+            visibility: visibility,
+            timestamp: timestamp
         )
         store.checkBadges(with: badgeStore)
 

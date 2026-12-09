@@ -40,7 +40,12 @@ struct YearWrapped: Equatable {
     /// False while the year is still running (Wrapped opens in December).
     let isComplete: Bool
 
+    /// Logged drinks plus imported monthly totals.
     let totalDrinks: Int
+    /// Drinks added as monthly totals from before FridgeCig. They count toward
+    /// totals, ounces, caffeine, types, brands and months, but have no day or time,
+    /// so days logged, streaks, weekdays, hours and biggest day ignore them.
+    let importedDrinks: Int
     let totalOunces: Double
     let caffeineMg: Double
 
@@ -95,8 +100,18 @@ extension YearWrapped: Identifiable {
     var topType: TypeCount? { types.first }
     var topBrand: BrandCount? { brands.first }
 
+    /// Drinks logged in the app, with a date and time.
+    var loggedDrinks: Int { totalDrinks - importedDrinks }
+
+    /// Days logged and streaks only reflect in-app logging. When most of the year was
+    /// imported, a "12 days" ring would look like a mistake, so it needs a real month of logging.
+    var showsConsistency: Bool { importedDrinks == 0 || daysLogged >= 30 }
+
+    /// Hour and weekday patterns come from logged drinks only; a handful isn't a pattern.
+    var showsTiming: Bool { peakHour != nil && (importedDrinks == 0 || loggedDrinks >= 10) }
+
     var averagePerLoggedDay: Double {
-        daysLogged > 0 ? Double(totalDrinks) / Double(daysLogged) : 0
+        daysLogged > 0 ? Double(loggedDrinks) / Double(daysLogged) : 0
     }
 
     var daysLoggedFraction: Double {
@@ -233,6 +248,7 @@ enum WrappedCalculator {
         badges: [Badge] = [],
         stateCanDates: [String: Date] = [:],
         frozenDates: Set<String> = [],
+        imported: [ImportedDrinkTotal] = [],
         now: Date = Date(),
         calendar: Calendar = .current
     ) -> YearWrapped {
@@ -244,9 +260,16 @@ enum WrappedCalculator {
         let inYear: (Date) -> Bool = { $0 >= yearStart && $0 < periodEnd }
         let yearEntries = entries.filter { inYear($0.timestamp) }
 
+        // Imported monthly totals: only this year, and only months that have started.
+        let lastMonth = isComplete ? 12 : calendar.component(.month, from: now)
+        let yearImports = imported.filter { $0.year == year && $0.count > 0 && (1...lastMonth).contains($0.month) }
+        let importedCount = yearImports.reduce(0) { $0 + $1.count }
+
         // Totals
         let totalOunces = yearEntries.reduce(0) { $0 + $1.ounces }
+            + yearImports.reduce(0) { $0 + Double($1.count) * $1.type.ounces }
         let caffeine = yearEntries.reduce(0) { $0 + $1.ounces * caffeinePerOunce($1.brand) }
+            + yearImports.reduce(0) { $0 + Double($1.count) * $1.type.ounces * caffeinePerOunce($1.brand) }
 
         // Days
         let byDay = Dictionary(grouping: yearEntries) { calendar.startOfDay(for: $0.timestamp) }
@@ -268,15 +291,27 @@ enum WrappedCalculator {
         )
 
         // Breakdowns
-        let types = Dictionary(grouping: yearEntries, by: \.type)
-            .map { YearWrapped.TypeCount(type: $0.key, count: $0.value.count) }
+        var typeCounts: [DrinkType: Int] = [:]
+        var brandCounts: [BeverageBrand: Int] = [:]
+        for entry in yearEntries {
+            typeCounts[entry.type, default: 0] += 1
+            brandCounts[entry.brand, default: 0] += 1
+        }
+        for item in yearImports {
+            typeCounts[item.type, default: 0] += item.count
+            brandCounts[item.brand, default: 0] += item.count
+        }
+
+        let types = typeCounts
+            .map { YearWrapped.TypeCount(type: $0.key, count: $0.value) }
             .sorted { ($0.count, $1.type.rawValue) > ($1.count, $0.type.rawValue) }
 
-        let brands = Dictionary(grouping: yearEntries, by: \.brand)
-            .map { YearWrapped.BrandCount(brand: $0.key, count: $0.value.count) }
+        let brands = brandCounts
+            .map { YearWrapped.BrandCount(brand: $0.key, count: $0.value) }
             .sorted { ($0.count, $1.brand.rawValue) > ($1.count, $0.brand.rawValue) }
 
         var monthly = Array(repeating: 0, count: 12)
+        for item in yearImports { monthly[item.month - 1] += item.count }
         var weekday = Array(repeating: 0, count: 7)
         var hourly = Array(repeating: 0, count: 24)
         for entry in yearEntries {
@@ -311,7 +346,8 @@ enum WrappedCalculator {
             }
 
         let persona = choosePersona(
-            total: yearEntries.count,
+            total: yearEntries.count + importedCount,
+            timedTotal: yearEntries.count,
             daysLoggedFraction: daysInPeriod > 0 ? Double(byDay.count) / Double(daysInPeriod) : 0,
             longestStreak: longestStreak?.length ?? 0,
             editionCount: editions.count,
@@ -323,7 +359,8 @@ enum WrappedCalculator {
         return YearWrapped(
             year: year,
             isComplete: isComplete,
-            totalDrinks: yearEntries.count,
+            totalDrinks: yearEntries.count + importedCount,
+            importedDrinks: importedCount,
             totalOunces: totalOunces,
             caffeineMg: caffeine,
             daysLogged: byDay.count,
@@ -389,8 +426,12 @@ enum WrappedCalculator {
 
     // MARK: Persona
 
+    /// - Parameters:
+    ///   - total: every drink, imported included.
+    ///   - timedTotal: drinks with a time of day (logged in the app), for the hour-based personas.
     static func choosePersona(
         total: Int,
+        timedTotal: Int? = nil,
         daysLoggedFraction: Double,
         longestStreak: Int,
         editionCount: Int,
@@ -401,8 +442,10 @@ enum WrappedCalculator {
         guard total > 0 else { return .steadySipper }
         let t = Double(total)
 
+        let timed = Double(timedTotal ?? total)
         func share(_ hours: [Int]) -> Double {
-            Double(hours.reduce(0) { $0 + hourly[$1] }) / t
+            guard timed > 0 else { return 0 }
+            return Double(hours.reduce(0) { $0 + hourly[$1] }) / timed
         }
 
         let fountainShare = Double(types
@@ -440,10 +483,55 @@ enum WrappedAvailability {
     }
 
     /// Runs on every Home render, so compare dates rather than calling Calendar per entry.
-    static func drinkCount(in year: Int, entries: [DrinkEntry], calendar: Calendar = .current) -> Int {
+    static func drinkCount(in year: Int, entries: [DrinkEntry], imported: Int = 0, calendar: Calendar = .current) -> Int {
         guard let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
               let end = calendar.date(byAdding: .year, value: 1, to: start) else { return 0 }
-        return entries.reduce(0) { $0 + ($1.timestamp >= start && $1.timestamp < end ? 1 : 0) }
+        return imported + entries.reduce(0) { $0 + ($1.timestamp >= start && $1.timestamp < end ? 1 : 0) }
+    }
+
+    // MARK: Importing earlier drinks
+
+    /// Month (1–12) of the first drink logged in `year`, or nil if none.
+    static func firstLoggedMonth(in year: Int, entries: [DrinkEntry], calendar: Calendar = .current) -> Int? {
+        guard let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
+              let end = calendar.date(byAdding: .year, value: 1, to: start) else { return nil }
+        var first: Date?
+        for entry in entries where entry.timestamp >= start && entry.timestamp < end {
+            if first == nil || entry.timestamp < first! { first = entry.timestamp }
+        }
+        return first.map { calendar.component(.month, from: $0) }
+    }
+
+    /// Months someone could have tracked somewhere else: everything up to and including
+    /// the month they started logging (that month may be partial). Never past the current month.
+    static func importableMonths(
+        year: Int,
+        entries: [DrinkEntry],
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> [Int] {
+        let lastStarted = calendar.component(.year, from: now) > year ? 12 : calendar.component(.month, from: now)
+        let upTo = min(firstLoggedMonth(in: year, entries: entries, calendar: calendar) ?? lastStarted, lastStarted)
+        return Array(1...max(1, upTo))
+    }
+
+    /// Offer importing only to people who started logging after January (or haven't logged
+    /// yet), unless they've already added something or said they're done.
+    static func canImport(year: Int, entries: [DrinkEntry], importedTotal: Int) -> Bool {
+        guard !isImportDone(year) else { return false }
+        if importedTotal > 0 { return true }
+        guard let first = firstLoggedMonth(in: year, entries: entries) else { return true }
+        return first > 1
+    }
+
+    private static func importDoneKey(_ year: Int) -> String { "WrappedImportDone-\(year)" }
+
+    static func isImportDone(_ year: Int) -> Bool {
+        UserDefaults.standard.bool(forKey: importDoneKey(year))
+    }
+
+    static func markImportDone(_ year: Int) {
+        UserDefaults.standard.set(true, forKey: importDoneKey(year))
     }
 
     private static func seenKey(_ year: Int) -> String { "WrappedSeen-\(year)" }
@@ -488,6 +576,7 @@ enum WrappedAvailability {
         UserDefaults.standard.removeObject(forKey: seenKey(year))
         UserDefaults.standard.removeObject(forKey: finishedKey(year))
         UserDefaults.standard.removeObject(forKey: lockedKey(year))
+        UserDefaults.standard.removeObject(forKey: importDoneKey(year))
     }
     #endif
 }

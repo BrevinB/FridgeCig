@@ -32,11 +32,9 @@ class DrinkStore: ObservableObject {
     // MARK: - Rate Limiting State
 
     /// Last time an entry was added (for rate limiting)
-    @Published private(set) var lastEntryTime: Date?
 
     init() {
         loadEntries()
-        updateRateLimitState()
         setupWatchNotifications()
     }
 
@@ -73,9 +71,6 @@ class DrinkStore: ObservableObject {
         entries.sort { $0.timestamp > $1.timestamp }
         saveEntries()
         WatchConnectivityManager.shared.syncNewEntryToWatch(entry)
-
-        // Update rate limiting state
-        lastEntryTime = Date()
 
         // Check if streak changed
         let streakAfter = streakDays
@@ -114,7 +109,7 @@ class DrinkStore: ObservableObject {
 
     /// Check if a new entry can be added (rate limiting)
     func canAddEntry() -> EntryValidator.ValidationResult {
-        return EntryValidator.canAddEntry(lastEntryTime: lastEntryTime)
+        return EntryValidator.canAddEntry(recentAddTimes: SharedDataManager.recentAddTimes())
     }
 
     /// Validate a timestamp before allowing entry
@@ -132,7 +127,6 @@ class DrinkStore: ObservableObject {
         return EntryValidator.isDuplicate(
             ounces: ounces,
             type: type,
-            timestamp: Date(),
             existingEntries: entries
         )
     }
@@ -170,12 +164,17 @@ class DrinkStore: ObservableObject {
             return duplicateResult
         }
 
-        return .valid()
-    }
+        // Daily ounce cap, for the day the drink is dated
+        let calendar = Calendar.current
+        let dayOunces = entries
+            .filter { calendar.isDate($0.timestamp, inSameDayAs: timestamp) }
+            .reduce(0) { $0 + $1.ounces }
+        let dailyResult = EntryValidator.validateDailyOunces(currentDailyOunces: dayOunces, newOunces: ounces)
+        if !dailyResult.isValid {
+            return dailyResult
+        }
 
-    private func updateRateLimitState() {
-        // Find the most recent entry timestamp
-        lastEntryTime = entries.first?.timestamp
+        return .valid()
     }
 
     // MARK: - CloudKit Sync
@@ -209,9 +208,6 @@ class DrinkStore: ObservableObject {
         saveEntries()
         WatchConnectivityManager.shared.syncNewEntryToWatch(entry)
 
-        // Update rate limiting state
-        lastEntryTime = Date()
-
         // Check if streak changed
         let streakAfter = streakDays
         if streakAfter != streakBefore {
@@ -233,7 +229,7 @@ class DrinkStore: ObservableObject {
         }
     }
 
-    func addDrink(type: DrinkType, brand: BeverageBrand = .dietCoke, note: String? = nil, specialEdition: SpecialEdition? = nil, customOunces: Double? = nil, rating: DrinkRating? = nil, photo: UIImage? = nil, stateCode: String? = nil, visibility: PostVisibility = .friends) {
+    func addDrink(type: DrinkType, brand: BeverageBrand = .dietCoke, note: String? = nil, specialEdition: SpecialEdition? = nil, customOunces: Double? = nil, rating: DrinkRating? = nil, photo: UIImage? = nil, stateCode: String? = nil, visibility: PostVisibility = .friends, timestamp: Date = Date()) {
         var photoFilename: String? = nil
 
         // Save photo if provided
@@ -244,7 +240,7 @@ class DrinkStore: ObservableObject {
             }
         }
 
-        let entry = DrinkEntry(type: type, brand: brand, note: note, specialEdition: specialEdition, customOunces: customOunces, rating: rating, photoFilename: photoFilename, stateCode: stateCode)
+        let entry = DrinkEntry(type: type, brand: brand, timestamp: timestamp, note: note, specialEdition: specialEdition, customOunces: customOunces, rating: rating, photoFilename: photoFilename, stateCode: stateCode)
         addEntry(entry)
 
         // Notify for activity feed posting
@@ -277,7 +273,6 @@ class DrinkStore: ObservableObject {
         WatchConnectivityManager.shared.syncDeletedEntryToWatch(id: entry.id)
 
         // Update rate limiting state (clears cooldown if deleted entry was most recent)
-        updateRateLimitState()
 
         // Notify for activity feed deletion
         drinkDeleted.send(entry)
@@ -315,7 +310,6 @@ class DrinkStore: ObservableObject {
         }
 
         // Update rate limiting state (clears cooldown if deleted entries included most recent)
-        updateRateLimitState()
 
         // Notify for activity feed deletion
         for entry in entriesToDelete {

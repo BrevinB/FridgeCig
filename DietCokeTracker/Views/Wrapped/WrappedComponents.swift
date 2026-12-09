@@ -276,9 +276,11 @@ struct WrappedLockedCard: View {
 /// Drop into any screen inside the app's environment.
 struct WrappedEntryPoint: View {
     @EnvironmentObject private var store: DrinkStore
+    @EnvironmentObject private var importedStore: ImportedTotalsStore
     @EnvironmentObject private var reviewService: ReviewPromptService
     let source: String
     @State private var presented: WrappedYearItem?
+    @State private var importing: WrappedYearItem?
     @State private var isNew = false
     @State private var justUnlocked = false
     #if DEBUG
@@ -299,13 +301,52 @@ struct WrappedEntryPoint: View {
         }
         #endif
         guard let year = WrappedAvailability.year() else { return .hidden }
-        let count = WrappedAvailability.drinkCount(in: year, entries: store.entries)
+        let count = WrappedAvailability.drinkCount(in: year, entries: store.entries, imported: importedStore.yearTotal(year))
         if count >= WrappedAvailability.minimumDrinks { return .ready(year: year) }
         // In January new drinks count toward next year, so there's nothing to unlock.
         return WrappedAvailability.canStillUnlock(year) ? .locked(year: year, count: count) : .hidden
     }
 
     var body: some View {
+        switch state {
+        case .hidden:
+            EmptyView()
+        case .locked(let year, _), .ready(let year):
+            VStack(spacing: 10) {
+                card
+                if WrappedAvailability.canImport(year: year, entries: store.entries, importedTotal: importedStore.yearTotal(year)) {
+                    importLink(year: year)
+                }
+            }
+            .sheet(item: $importing) { item in
+                WrappedImportView(year: item.year)
+            }
+        }
+    }
+
+    /// For people who tracked earlier in the year somewhere else.
+    private func importLink(year: Int) -> some View {
+        let added = importedStore.yearTotal(year)
+        let isLocked: Bool = { if case .locked = state { return true } else { return false } }()
+        return Button {
+            importing = WrappedYearItem(year: year)
+            TelemetryService.wrappedImportOpened(year: year, source: source)
+        } label: {
+            Label(
+                added > 0
+                    ? "\(added) added from before FridgeCig · Edit"
+                    : (isLocked ? "Tracked before FridgeCig? Add those drinks to unlock" : "Tracked before FridgeCig? Add those drinks"),
+                systemImage: added > 0 ? "square.and.pencil" : "plus.circle"
+            )
+            .font(.footnote.weight(.semibold))
+            .foregroundColor(.dietCokeRed)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var card: some View {
         switch state {
         case .hidden:
             EmptyView()
@@ -352,6 +393,7 @@ struct WrappedContainerView: View {
     @EnvironmentObject private var store: DrinkStore
     @EnvironmentObject private var badgeStore: BadgeStore
     @EnvironmentObject private var stateCanStore: StateCanStore
+    @EnvironmentObject private var importedStore: ImportedTotalsStore
     @State private var wrapped: YearWrapped?
 
     var body: some View {
@@ -379,7 +421,8 @@ struct WrappedContainerView: View {
                 entries: store.entries,
                 badges: badgeStore.earnedBadges,
                 stateCanDates: stateCanStore.records.compactMapValues(\.collectedAt),
-                frozenDates: frozen
+                frozenDates: frozen,
+                imported: importedStore.totals(for: year)
             )
             WrappedAvailability.markSeen(year)
         }

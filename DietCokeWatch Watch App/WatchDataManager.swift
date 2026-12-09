@@ -4,8 +4,10 @@ import Foundation
 struct WatchDataManager {
     static let entriesKey = "DietCokeEntries"
     static let appGroupID = "group.co.brevinb.fridgecig"
-    static let lastEntryTimeKey = "lastEntryTime"
-    static let minimumEntryInterval: TimeInterval = 120
+    static let recentAddTimesKey = "recentEntryAddTimes"
+    /// Same rule as the iPhone app: a burst of 5 drinks, then wait until 10 minutes have passed.
+    static let burstLimit = 5
+    static let burstWindow: TimeInterval = 10 * 60
 
     // Try app group first, fall back to standard defaults
     static var defaults: UserDefaults {
@@ -14,18 +16,26 @@ struct WatchDataManager {
 
     // MARK: - Rate Limiting
 
+    private static func recentAddTimes() -> [Date] {
+        defaults.array(forKey: recentAddTimesKey) as? [Date] ?? []
+    }
+
     static func canAddEntry() -> (allowed: Bool, message: String?) {
-        if let lastTime = defaults.object(forKey: lastEntryTimeKey) as? Date {
-            let elapsed = Date().timeIntervalSince(lastTime)
-            if elapsed < minimumEntryInterval {
-                return (false, "Please wait a moment before adding another drink.")
-            }
-        }
-        return (true, nil)
+        let now = Date()
+        let recent = recentAddTimes()
+            .filter { $0 <= now && now.timeIntervalSince($0) < burstWindow }
+            .sorted()
+        guard recent.count >= burstLimit else { return (true, nil) }
+        let wait = burstWindow - now.timeIntervalSince(recent[recent.count - burstLimit])
+        let minutes = max(1, Int((wait / 60).rounded(.up)))
+        return (false, "That's \(burstLimit) in a few minutes! Add more in \(minutes) min.")
     }
 
     static func recordEntryAdded() {
-        defaults.set(Date(), forKey: lastEntryTimeKey)
+        let now = Date()
+        var times = recentAddTimes().filter { now.timeIntervalSince($0) < burstWindow }
+        times.append(now)
+        defaults.set(Array(times.suffix(burstLimit * 2)), forKey: recentAddTimesKey)
     }
 
     // MARK: - Read Entries

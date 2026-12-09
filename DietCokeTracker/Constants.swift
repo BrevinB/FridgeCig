@@ -1,9 +1,6 @@
 import Foundation
 
 enum Constants {
-    enum RateLimiting {
-        static let minimumEntryInterval: TimeInterval = 120
-    }
     enum Sync {
         static let activityFeedLimit = 50
         static let maxRetryCount = 5

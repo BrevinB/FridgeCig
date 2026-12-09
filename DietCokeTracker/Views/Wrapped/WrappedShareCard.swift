@@ -36,7 +36,7 @@ struct WrappedShareCard: View {
             Text("\(wrapped.totalNoun) \(wrapped.periodLabel)")
                 .font(.system(size: 19, weight: .bold, design: .rounded))
                 .foregroundStyle(fg)
-            Text("\(Volume.large(wrapped.totalOunces).value, format: .number.precision(.fractionLength(Volume.usesMetric ? 0 : 1))) \(Volume.large(wrapped.totalOunces).unit) · \(wrapped.daysLogged) days logged")
+            Text("\(Volume.large(wrapped.totalOunces).value, format: .number.precision(.fractionLength(Volume.usesMetric ? 0 : 1))) \(Volume.large(wrapped.totalOunces).unit)\(wrapped.showsConsistency ? " · \(wrapped.daysLogged) days logged" : "")")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(dim)
                 .padding(.top, 4)
@@ -44,13 +44,16 @@ struct WrappedShareCard: View {
             Spacer(minLength: 18)
 
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                    tile("Go-to", wrapped.topType?.type.displayName ?? "—")
-                    tile("Longest streak", wrapped.longestStreak.map { "\($0.length) days" } ?? "—")
-                }
-                GridRow {
-                    tile("Peak month", wrapped.peakMonthName ?? "—")
-                    tile("Your hour", wrapped.peakHourText ?? "—")
+                let stats = Array(statTiles.prefix(4))
+                ForEach(Array(stride(from: 0, to: stats.count, by: 2)), id: \.self) { i in
+                    GridRow {
+                        tile(stats[i].label, stats[i].value)
+                        if i + 1 < stats.count {
+                            tile(stats[i + 1].label, stats[i + 1].value)
+                        } else {
+                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                        }
+                    }
                 }
                 if !wrapped.specialEditions.isEmpty || !wrapped.badgesEarned.isEmpty {
                     GridRow {
@@ -106,6 +109,41 @@ struct WrappedShareCard: View {
             }
         }
         .clipped()
+    }
+
+    private struct StatTile {
+        let label: String
+        let value: String
+    }
+
+    /// Best stats first. Streak and hour drop out when they'd be empty or not meaningful
+    /// (e.g. most of the year was imported as monthly totals), and the next one fills in.
+    private var statTiles: [StatTile] {
+        var tiles: [StatTile] = []
+        if let top = wrapped.topType {
+            tiles.append(StatTile(label: "Go-to", value: top.type.displayName))
+        }
+        if let streak = wrapped.longestStreak, streak.length > 1 {
+            tiles.append(StatTile(label: "Longest streak", value: "\(streak.length) days"))
+        }
+        if let month = wrapped.peakMonthName {
+            tiles.append(StatTile(label: "Peak month", value: month))
+        }
+        if wrapped.showsTiming, let hour = wrapped.peakHourText {
+            tiles.append(StatTile(label: "Your hour", value: hour))
+        }
+        // Fallbacks
+        if wrapped.coffeeCupsEquivalent > 0 {
+            tiles.append(StatTile(label: "Caffeine", value: "≈ \(wrapped.coffeeCupsEquivalent.formatted()) coffees"))
+        }
+        if let day = wrapped.biggestDay, day.count > 1 {
+            tiles.append(StatTile(label: "Biggest day", value: "\(day.count) on \(day.date.formatted(.dateTime.month(.abbreviated).day()))"))
+        }
+        if wrapped.brands.count > 1, let brand = wrapped.topBrand {
+            tiles.append(StatTile(label: "Top pick", value: brand.brand.rawValue))
+        }
+        tiles.append(StatTile(label: "Cans' worth", value: "\(wrapped.cansEquivalent.formatted()) cans"))
+        return tiles
     }
 
     private func tile(_ label: String, _ value: String) -> some View {
