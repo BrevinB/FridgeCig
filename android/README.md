@@ -67,7 +67,9 @@ res/drawable/ic_*.xml   Generated from the iOS asset-catalog SVGs (stroke icons,
 1. Create the Play Console app (`co.brevinb.fridgecig`), subscriptions matching iOS, and attach them
    to the RevenueCat `pro` entitlement + current offering. Put the `goog_` key in `local.properties`.
 2. Upload key + `keystore.properties`; `./gradlew bundleRelease`.
-3. Store listing screenshots (the ASO tooling in `/scripts` is iOS-only today).
+3. ~~Store listing screenshots~~ done: `screenshots-android/final/` (5 phone shots, feature graphic, 512 icon).
+   Rebuild with `.venv-aso/bin/python .aso-tools/android_compose.py`; recapture from a debug build after
+   `adb shell am broadcast -a co.brevinb.fridgecig.debug.SEED_SCREENSHOTS -p co.brevinb.fridgecig`.
 4. Privacy policy update: Android stores data locally + Google backup; no analytics SDK yet
    (TelemetryDeck has a Kotlin SDK if wanted).
 5. Social: see `docs/android/supabase-plan.md`.
