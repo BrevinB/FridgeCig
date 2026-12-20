@@ -229,7 +229,7 @@ class DrinkStore: ObservableObject {
         }
     }
 
-    func addDrink(type: DrinkType, brand: BeverageBrand = .dietCoke, note: String? = nil, specialEdition: SpecialEdition? = nil, customOunces: Double? = nil, rating: DrinkRating? = nil, photo: UIImage? = nil, stateCode: String? = nil, price: Double? = nil, visibility: PostVisibility = .friends, timestamp: Date = Date()) {
+    func addDrink(type: DrinkType, brand: BeverageBrand = .dietCoke, note: String? = nil, specialEdition: SpecialEdition? = nil, customOunces: Double? = nil, rating: DrinkRating? = nil, photo: UIImage? = nil, stateCode: String? = nil, price: Double? = nil, placeName: String? = nil, visibility: PostVisibility = .friends, timestamp: Date = Date()) {
         var photoFilename: String? = nil
 
         // Save photo if provided
@@ -240,7 +240,7 @@ class DrinkStore: ObservableObject {
             }
         }
 
-        let entry = DrinkEntry(type: type, brand: brand, timestamp: timestamp, note: note, specialEdition: specialEdition, customOunces: customOunces, rating: rating, photoFilename: photoFilename, stateCode: stateCode, price: price)
+        let entry = DrinkEntry(type: type, brand: brand, timestamp: timestamp, note: note, specialEdition: specialEdition, customOunces: customOunces, rating: rating, photoFilename: photoFilename, stateCode: stateCode, price: price, placeName: placeName)
         addEntry(entry)
 
         // Notify for activity feed posting

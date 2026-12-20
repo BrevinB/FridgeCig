@@ -84,11 +84,16 @@ class AppViewModel : ViewModel() {
         viewModelScope.launch { purchases.refresh() }
     }
 
-    suspend fun addDrink(drink: NewDrink): Pair<EntryValidator.Result, DrinkEntry?> = drinks.addDrink(drink)
+    suspend fun addDrink(drink: NewDrink): Pair<EntryValidator.Result, DrinkEntry?> =
+        drinks.addDrink(drink).also { (_, entry) -> entry?.let { container.social.postDrink(it) } }
 
     fun update(entry: DrinkEntry) = viewModelScope.launch { drinks.update(entry) }
-    fun delete(entry: DrinkEntry) = viewModelScope.launch { drinks.delete(entry) }
+    fun delete(entry: DrinkEntry) = viewModelScope.launch {
+        drinks.delete(entry)
+        container.social.deleteDrinkPost(entry.id)
+    }
     fun deleteAllData() = viewModelScope.launch {
+        container.social.deleteAccount()
         drinks.deleteAll()
         settingsRepo.clearAll()
     }

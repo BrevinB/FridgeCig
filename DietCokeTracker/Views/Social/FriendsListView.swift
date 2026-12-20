@@ -338,31 +338,53 @@ private struct FriendsSection: View {
 
 // MARK: - Empty Friends View
 
+/// No friends yet: lead with inviting people (most don't have the app yet), with
+/// entering a code second.
 private struct EmptyFriendsView: View {
     @Binding var showingAddFriend: Bool
+    @EnvironmentObject var identityService: IdentityService
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "person.2.slash")
-                .font(.system(size: 40))
-                .foregroundColor(.dietCokeSilver)
+        VStack(spacing: 14) {
+            Text("👯").font(.system(size: 44))
 
-            Text("No friends yet")
+            Text("FridgeCig is better with friends")
+                .font(.headline)
+                .foregroundColor(.dietCokeCharcoal)
+                .multilineTextAlignment(.center)
+
+            Text("Invite your Diet Coke people to compare streaks, race on the leaderboard and react to each other's drinks. Works on iPhone and Android.")
                 .font(.subheadline)
                 .foregroundColor(.dietCokeDarkSilver)
+                .multilineTextAlignment(.center)
+
+            if let identity = identityService.currentIdentity {
+                ShareLink(item: DeepLinkHandler.friendShareText(code: identity.friendCode, displayName: identity.displayName)) {
+                    HStack {
+                        Image(systemName: "square.and.arrow.up")
+                        Text("Invite Friends")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.dietCokePrimary)
+                .simultaneousGesture(TapGesture().onEnded { TelemetryService.inviteShared(source: "emptyFriends") })
+            }
 
             Button {
                 showingAddFriend = true
             } label: {
-                HStack {
-                    Image(systemName: "person.badge.plus")
-                    Text("Add Your First Friend")
-                }
+                Text("I have a friend code")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.dietCokeRed)
             }
-            .buttonStyle(.dietCokePrimary)
+
+            Text("🏅 Add 3 friends to earn the Fridge Pack badge")
+                .font(.caption)
+                .foregroundColor(.dietCokeDarkSilver)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
+        .padding(.vertical, 20)
+        .padding(.horizontal, 8)
     }
 }
 

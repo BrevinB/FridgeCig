@@ -6,6 +6,7 @@ enum ProFeature: String, CaseIterable, Identifiable {
     case spending
     case insights
     case recaps
+    case allyMap
     case appIcons
     case widgets
     case themes
@@ -20,6 +21,7 @@ enum ProFeature: String, CaseIterable, Identifiable {
         case .spending: return "dollarsign.circle.fill"
         case .insights: return "chart.xyaxis.line"
         case .recaps: return "calendar.badge.clock"
+        case .allyMap: return "map.fill"
         case .appIcons: return "app.badge.fill"
         case .widgets: return "square.grid.2x2.fill"
         case .themes: return "paintpalette.fill"
@@ -34,6 +36,7 @@ enum ProFeature: String, CaseIterable, Identifiable {
         case .spending: return "Spending Tracker"
         case .insights: return "Deeper Stats"
         case .recaps: return "Monthly Recaps"
+        case .allyMap: return "Ally Map"
         case .appIcons: return "App Icons"
         case .widgets: return "Home & Lock Screen Widgets"
         case .themes: return "Premium Themes"
@@ -48,6 +51,7 @@ enum ProFeature: String, CaseIterable, Identifiable {
         case .spending: return "See what your habit costs: by week, month, year and drink."
         case .insights: return "Year heat map, your peak hours and days, monthly trends and caffeine."
         case .recaps: return "A shareable recap card for every month, plus new card styles for Wrapped."
+        case .allyMap: return "Filter the guide map to just allies or imposters, browse any city before a trip, and see every place you've reported."
         case .appIcons: return "Silver, Midnight, Neon, Forest and Sunset for your home screen."
         case .widgets: return "Quick add, streak and chart widgets on your home and lock screen."
         case .themes: return "Midnight, Neon, Forest and Sunset. Make the app yours."
@@ -62,6 +66,7 @@ enum ProFeature: String, CaseIterable, Identifiable {
         case .spending: return [.green, .mint]
         case .insights: return [.indigo, .blue]
         case .recaps: return [.dietCokeRed, .orange]
+        case .allyMap: return [.green, .teal]
         case .appIcons: return [.gray, .black]
         case .widgets: return [.blue, .cyan]
         case .themes: return [.purple, .pink]

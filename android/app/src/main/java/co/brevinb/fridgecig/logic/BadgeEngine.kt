@@ -94,7 +94,10 @@ object BadgeEngine {
         fun countOf(vararg types: DrinkType) = entries.count { it.type in types }
         if (countOf(REGULAR_CAN, TALL_CAN, MINI_CAN) >= 20) earned += "can_collector"
         if (countOf(FOUNTAIN_SMALL, FOUNTAIN_MEDIUM, FOUNTAIN_LARGE, CAFE_FREESTYLE) >= 10) earned += "fountain_of_youth"
-        if (countOf(FOUNTAIN_LARGE, MCDONALDS_LARGE, CHICKFILA_LARGE) >= 5) earned += "big_gulp_energy"
+        if (countOf(
+                FOUNTAIN_LARGE, MCDONALDS_LARGE, CHICKFILA_LARGE, SONIC_LARGE, SONIC_ROUTE_44,
+                SEVEN_ELEVEN_BIG_GULP, SEVEN_ELEVEN_SUPER_BIG_GULP, SEVEN_ELEVEN_DOUBLE_GULP,
+            ) >= 5) earned += "big_gulp_energy"
         if (countOf(GLASS_BOTTLE) >= 1) earned += "fancy_pants"
         if (countOf(BOTTLE_2_LITER) >= 1) earned += "two_liter_legend"
         if (countOf(MCDONALDS_SMALL, MCDONALDS_MEDIUM, MCDONALDS_LARGE) >= 5) earned += "mclovin_it"

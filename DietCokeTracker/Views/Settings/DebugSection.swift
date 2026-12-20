@@ -27,6 +27,8 @@ struct DebugSection: View {
     var body: some View {
         Group {
             proSection
+            guideSection
+            schemaSection
             screenshotSection
             wrappedSection
             debugTools
@@ -119,6 +121,85 @@ struct DebugSection: View {
             Text("Pro")
         } footer: {
             Text("Unlocks every Pro feature in this debug build, widgets and Watch included. Turning it off goes back to your real RevenueCat status. Never ships: debug builds only.")
+        }
+    }
+
+    @State private var schemaStatus: String?
+    @State private var isPreparingSchema = false
+
+    /// CloudKit only adds a field to a record type when a record with that field is
+    /// saved in the Development environment (which debug builds use). This saves a
+    /// throwaway drink carrying every field added since the last release, then deletes
+    /// it. Afterwards: CloudKit Console → Schema → Deploy Schema Changes to Production.
+    private var schemaSection: some View {
+        Section {
+            Button {
+                Task { await prepareSchema() }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "icloud.and.arrow.up").foregroundColor(.blue)
+                    Text("Create New CloudKit Fields").fontWeight(.semibold)
+                    Spacer()
+                    if isPreparingSchema { ProgressView() }
+                }
+            }
+            .disabled(isPreparingSchema)
+            if let schemaStatus {
+                Text(schemaStatus).font(.caption).foregroundColor(.secondary)
+            }
+        } header: {
+            Text("CloudKit Schema")
+        } footer: {
+            Text("Adds DrinkEntry.price, DrinkEntry.placeName and ActivityItem.reactions to the Development schema using a throwaway drink and post that are deleted right away. Then deploy in CloudKit Console: Schema → Deploy Schema Changes → Production. Do this before each release that adds fields.")
+        }
+    }
+
+    private func prepareSchema() async {
+        isPreparingSchema = true
+        defer { isPreparingSchema = false }
+        let probe = DrinkEntry(type: .regularCan, note: "schema probe", price: 1.25, placeName: "Schema Probe")
+        let record = probe.toCKRecord()
+        // A throwaway post carrying a reaction, for ActivityItem.reactions (public database).
+        let post = ActivityItem(
+            userID: "schema-probe", displayName: "Schema Probe", type: .drinkLog,
+            payload: ActivityPayload(), cheersCount: 1, cheersUserIDs: ["schema-probe-2"],
+            reactionEntries: ["schema-probe-2|fire"], visibility: .onlyMe
+        ).toCKRecord()
+        do {
+            try await cloudKitManager.saveToPrivate(record)
+            try await cloudKitManager.deleteFromPrivate(recordID: record.recordID)
+            try await cloudKitManager.saveToPublic(post)
+            try await cloudKitManager.deleteFromPublic(recordID: post.recordID)
+            schemaStatus = "Done: DrinkEntry.price, DrinkEntry.placeName and ActivityItem.reactions exist in Development. Now deploy to Production in CloudKit Console."
+        } catch {
+            schemaStatus = "Failed: \(error.localizedDescription). Are you signed in to iCloud on this device?"
+        }
+    }
+
+    @AppStorage("debugGuideLocation") private var fakeGuideLocation = ""
+    @AppStorage("todayGuideDismissed") private var todayGuideDismissed = ""
+
+    /// Places to pretend you're standing in, for the guide and the Today card.
+    private static let fakeGuidePlaces: [(title: String, coordinate: String)] = [
+        ("Off (real location)", ""),
+        ("Times Square McDonald's", "40.7580,-73.9855"),
+    ]
+
+    private var guideSection: some View {
+        Section {
+            Picker(selection: $fakeGuideLocation) {
+                ForEach(Self.fakeGuidePlaces, id: \.coordinate) { Text($0.title).tag($0.coordinate) }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "location.fill.viewfinder").foregroundColor(.green)
+                    Text("Fake guide location").fontWeight(.semibold)
+                }
+            }
+            Button("Show Today card again") { todayGuideDismissed = "" }
+        } header: {
+            Text("Restaurant Guide")
+        } footer: {
+            Text("Pretends you're standing there, for the guide, Add Drink's \"Where from?\" and the Today card. Reopen a screen to pick it up. Reports you make still go to the live guide, so undo or delete them after testing.")
         }
     }
 

@@ -27,6 +27,8 @@ val DrinkType.icon: FcIcon
         DrinkType.MCDONALDS_SMALL, DrinkType.MCDONALDS_MEDIUM, DrinkType.MCDONALDS_LARGE -> FcIcon.Vector(Icons.Filled.Fastfood)
         DrinkType.CHICKFILA_SMALL, DrinkType.CHICKFILA_MEDIUM, DrinkType.CHICKFILA_LARGE -> FcIcon.Vector(Icons.Filled.LunchDining)
         DrinkType.CAFE_FREESTYLE -> FcIcon.Vector(Icons.Filled.WaterDrop)
+        DrinkType.SEVEN_ELEVEN_BIG_GULP, DrinkType.SEVEN_ELEVEN_SUPER_BIG_GULP, DrinkType.SEVEN_ELEVEN_DOUBLE_GULP -> FcIcon.Vector(Icons.Filled.LocalConvenienceStore)
+        DrinkType.SONIC_SMALL, DrinkType.SONIC_MEDIUM, DrinkType.SONIC_LARGE, DrinkType.SONIC_ROUTE_44 -> FcIcon.Vector(Icons.Filled.DirectionsCar)
     }
 
 val DrinkCategory.icon: FcIcon
@@ -35,6 +37,8 @@ val DrinkCategory.icon: FcIcon
         DrinkCategory.BOTTLES -> FcIcon.Drawable(R.drawable.ic_bottle)
         DrinkCategory.MCDONALDS -> FcIcon.Vector(Icons.Filled.Fastfood)
         DrinkCategory.CHICKFILA -> FcIcon.Vector(Icons.Filled.LunchDining)
+        DrinkCategory.SEVEN_ELEVEN -> FcIcon.Vector(Icons.Filled.LocalConvenienceStore)
+        DrinkCategory.SONIC -> FcIcon.Vector(Icons.Filled.DirectionsCar)
         DrinkCategory.FOUNTAIN -> FcIcon.Drawable(R.drawable.ic_fountain_cup)
     }
 
@@ -83,6 +87,8 @@ fun symbolIcon(name: String): ImageVector = when (name) {
     "repeat.circle.fill" -> Icons.Filled.Repeat
     "hare.fill" -> Icons.Filled.Speed
     "person.2.slash.fill" -> Icons.Filled.PersonOff
+    "person.2.fill" -> Icons.Filled.People
+    "person.3.fill" -> Icons.Filled.Groups
     "megaphone.fill" -> Icons.Filled.Campaign
     "briefcase.fill" -> Icons.Filled.Work
     "shippingbox.fill" -> Icons.Filled.Inventory2

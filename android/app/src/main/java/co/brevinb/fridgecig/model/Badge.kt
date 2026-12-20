@@ -129,6 +129,8 @@ object BadgeDefinitions {
         // Container-based
         b("can_collector", BadgeType.LIFESTYLE, "Can Collector", "Log 20 cans. Time to start a sculpture.", "shippingbox.fill", BadgeRarity.UNCOMMON),
         b("fountain_of_youth", BadgeType.LIFESTYLE, "Fountain of Youth", "Log 10 fountain drinks. Gas station gourmet.", "drop.circle.fill", BadgeRarity.UNCOMMON),
+        b("plus_one", BadgeType.LIFESTYLE, "Plus One", "Add your first friend. Fridge cigs are better shared.", "person.2.fill", BadgeRarity.COMMON),
+        b("fridge_pack", BadgeType.LIFESTYLE, "Fridge Pack", "Have 3 friends on FridgeCig. Every 12-pack starts somewhere.", "person.3.fill", BadgeRarity.RARE),
         b("big_gulp_energy", BadgeType.LIFESTYLE, "Big Gulp Energy", "Log 5 large fountain drinks. Go big or go home.", "arrow.up.circle.fill", BadgeRarity.RARE),
         b("fancy_pants", BadgeType.LIFESTYLE, "Fancy Pants", "Log a glass bottle {drink}. Pinky up.", "wineglass.fill", BadgeRarity.RARE),
         b("two_liter_legend", BadgeType.LIFESTYLE, "2 Liter Legend", "Log a 2 liter. Sharing? What's that?", "figure.stand", BadgeRarity.RARE),

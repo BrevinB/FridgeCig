@@ -108,6 +108,18 @@ struct DrinkRowView: View {
                         .foregroundColor(rating.color)
                     }
 
+                    if let place = entry.placeName {
+                        Text("•")
+                            .font(.caption)
+                            .foregroundColor(.dietCokeDarkSilver)
+
+                        Label(place, systemImage: "mappin")
+                            .labelStyle(.titleAndIcon)
+                            .font(.caption)
+                            .foregroundColor(.dietCokeDarkSilver)
+                            .lineLimit(1)
+                    }
+
                     if let note = entry.note, !note.isEmpty {
                         Text("•")
                             .font(.caption)

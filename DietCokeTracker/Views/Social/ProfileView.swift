@@ -16,7 +16,7 @@ struct ProfileView: View {
 
                 // Friend Code Section
                 if let identity = identityService.currentIdentity {
-                    FriendCodeSection(friendCode: identity.friendCode)
+                    FriendCodeSection(friendCode: identity.friendCode, displayName: identity.displayName)
                 }
 
                 // Privacy Settings
@@ -233,6 +233,7 @@ struct ProfileCardView: View {
 
 struct FriendCodeSection: View {
     let friendCode: String
+    var displayName: String? = nil
     @Environment(\.colorScheme) private var colorScheme
     @State private var copied = false
 
@@ -294,7 +295,7 @@ struct FriendCodeSection: View {
                     }
                 }
 
-                ShareLink(item: "Add me on FridgeCig! My friend code: \(friendCode)") {
+                ShareLink(item: DeepLinkHandler.friendShareText(code: friendCode, displayName: displayName)) {
                     ZStack {
                         Circle()
                             .fill(
@@ -310,6 +311,7 @@ struct FriendCodeSection: View {
                             .foregroundColor(.dietCokeRed)
                     }
                 }
+                .simultaneousGesture(TapGesture().onEnded { TelemetryService.inviteShared(source: "profile") })
             }
 
             Text("Share this code with friends so they can find you")

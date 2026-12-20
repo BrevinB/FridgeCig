@@ -30,6 +30,8 @@ class DeepLinkHandler: ObservableObject {
     @Published var shouldShowPaywall = false
     @Published var shouldShowTodayRecap = false
     @Published var shouldNavigateToGlobalFeed = false
+    /// Opens Social's notifications (from a cheers/reaction push).
+    @Published var shouldShowInbox = false
     /// Year of Wrapped to open from a deep link.
     @Published var pendingWrappedYear: Int?
 
@@ -40,10 +42,23 @@ class DeepLinkHandler: ObservableObject {
         URL(string: "\(urlScheme)://\(DeepLinkPath.friend.rawValue)/\(code)")!
     }
 
-    /// Generate a shareable text message with deep link
-    static func friendShareText(code: String, displayName: String) -> String {
-        let url = friendCodeURL(code: code)
-        return "Add me on FridgeCig! Tap here: \(url.absoluteString)"
+    /// A web link that works for everyone: people without the app land on a page with the
+    /// code and App Store / Android beta buttons; people with it can open the app from there.
+    /// (fridgecig:// links do nothing for someone who hasn't installed it yet.)
+    static func inviteURL(code: String, displayName: String? = nil) -> URL {
+        var c = URLComponents(string: "https://brevinb.github.io/FridgeCig-Legal/add/")!
+        var items = [URLQueryItem(name: "c", value: code)]
+        if let name = displayName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            items.append(URLQueryItem(name: "n", value: String(name.prefix(40))))
+        }
+        c.queryItems = items
+        return c.url!
+    }
+
+    /// The text that goes with an invite. The code is in the text too, so it survives
+    /// apps that strip links.
+    static func friendShareText(code: String, displayName: String?) -> String {
+        "Add me on FridgeCig 🥤 My friend code is \(code)\n\(inviteURL(code: code, displayName: displayName).absoluteString)"
     }
 
     /// Handle an incoming URL

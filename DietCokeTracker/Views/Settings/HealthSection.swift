@@ -5,58 +5,82 @@ struct HealthSection: View {
     @StateObject private var healthKitManager = HealthKitManager.shared
     @Binding var showingHealthKitPaywall: Bool
     @State private var isRequestingHealthKit = false
-    @State private var isHealthKitEnabled = false
 
     var body: some View {
         Section {
             if healthKitManager.isHealthKitAvailable {
-                availableRow
+                caffeineRow
+                if healthKitManager.isAuthorized && healthKitManager.isAutoLogEnabled {
+                    waterRow
+                }
             } else {
                 unavailableRow
             }
         } header: {
             Text("Health")
         } footer: {
-            if healthKitManager.isHealthKitAvailable && healthKitManager.isAuthorized {
-                Text("Caffeine from your drinks will be automatically logged to Apple Health.")
+            if healthKitManager.isHealthKitAvailable && healthKitManager.isAuthorized && healthKitManager.isAutoLogEnabled {
+                Text(healthKitManager.isWaterLogEnabled
+                     ? "Caffeine (Diet Coke 46mg, Coke Zero 34mg per 12 oz) and fluid ounces from your drinks are logged to Apple Health."
+                     : "Caffeine from your drinks (Diet Coke 46mg, Coke Zero 34mg per 12 oz) is logged to Apple Health.")
             }
         }
-        .onAppear {
-            isHealthKitEnabled = healthKitManager.isAutoLogEnabled && healthKitManager.isAuthorized
-        }
+        .task { await healthKitManager.updateAuthorizationStatus() }
     }
 
-    private var availableRow: some View {
-        Button {
-            handleHealthKitToggle()
-        } label: {
-            HStack(spacing: 14) {
-                SettingsIconBadge(systemImage: "heart.text.square.fill", tint: .red)
+    // Bindings, not .onChange: the switches only react to the person flipping them.
+    private var caffeineOn: Binding<Bool> {
+        Binding(
+            get: { healthKitManager.isAutoLogEnabled && healthKitManager.isAuthorized },
+            set: { on in
+                if !on { healthKitManager.isAutoLogEnabled = false; return }
+                authorizeThen { healthKitManager.isAutoLogEnabled = healthKitManager.isAuthorized }
+            }
+        )
+    }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Sync to Apple Health")
-                        .fontWeight(.medium)
-                        .foregroundColor(.primary)
+    private var waterOn: Binding<Bool> {
+        Binding(
+            get: { healthKitManager.isWaterLogEnabled && healthKitManager.isWaterAuthorized },
+            set: { on in
+                if !on { healthKitManager.isWaterLogEnabled = false; return }
+                // People who allowed caffeine before 2.6.0 haven't been asked about Water yet.
+                authorizeThen { healthKitManager.isWaterLogEnabled = healthKitManager.isWaterAuthorized }
+            }
+        )
+    }
 
-                    Text("Auto-log caffeine intake")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
+    private var caffeineRow: some View {
+        row(icon: "heart.text.square.fill", tint: .red, title: "Sync to Apple Health",
+            subtitle: "Auto-log caffeine intake", isOn: caffeineOn)
+    }
 
-                Spacer()
+    private var waterRow: some View {
+        row(icon: "drop.fill", tint: .blue, title: "Log Fluid Intake",
+            subtitle: "Count drinks toward Water in Health", isOn: waterOn)
+    }
 
-                if isRequestingHealthKit {
-                    ProgressView()
-                } else {
-                    Toggle("Sync to Apple Health", isOn: $isHealthKitEnabled)
-                        .labelsHidden()
-                        .onChange(of: isHealthKitEnabled) { _, _ in
-                            handleHealthKitToggle()
-                        }
-                }
+    private func row(icon: String, tint: Color, title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 14) {
+            SettingsIconBadge(systemImage: icon, tint: tint)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .fontWeight(.medium)
+                    .foregroundColor(.primary)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            Spacer()
+
+            if isRequestingHealthKit {
+                ProgressView()
+            } else {
+                Toggle(title, isOn: isOn).labelsHidden()
             }
         }
-        .disabled(isRequestingHealthKit)
     }
 
     private var unavailableRow: some View {
@@ -75,26 +99,13 @@ struct HealthSection: View {
         }
     }
 
-    private func handleHealthKitToggle() {
-        if healthKitManager.isAuthorized {
-            healthKitManager.isAutoLogEnabled.toggle()
-            return
-        }
+    /// Asks for Health access (only shows a sheet for types not yet asked about), then runs `done`.
+    private func authorizeThen(_ done: @escaping () -> Void) {
         isRequestingHealthKit = true
         Task {
-            do {
-                try await healthKitManager.requestAuthorization()
-                await MainActor.run {
-                    if healthKitManager.isAuthorized {
-                        healthKitManager.isAutoLogEnabled = true
-                    }
-                    isRequestingHealthKit = false
-                }
-            } catch {
-                await MainActor.run {
-                    isRequestingHealthKit = false
-                }
-            }
+            try? await healthKitManager.requestAuthorization()
+            done()
+            isRequestingHealthKit = false
         }
     }
 }

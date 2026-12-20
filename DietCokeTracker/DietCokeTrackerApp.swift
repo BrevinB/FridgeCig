@@ -92,7 +92,19 @@ struct DietCokeTrackerApp: App {
                 .onOpenURL { url in
                     _ = deepLinkHandler.handleURL(url)
                 }
+                .onReceive(identityService.$currentIdentity) { identity in
+                    ShareCardService.inviteIdentity = identity.map { ($0.friendCode, $0.displayName) }
+                }
+                // Friend badges: Plus One at 1, Fridge Pack at 3 (iPhone and Android friends both count).
+                .onReceive(friendService.$friends) { friends in
+                    #if DEBUG
+                    if UserDefaults.standard.bool(forKey: "screenshotDemo") { return }
+                    #endif
+                    if friends.count >= 1 { badgeStore.unlock("plus_one") }
+                    if friends.count >= 3 { badgeStore.unlock("fridge_pack") }
+                }
                 .task {
+                    InboxService.shared.observe(activityService: activityService, friendService: friendService)
                     TelemetryService.appOpened(
                         launchCount: preferences.appLaunchCount,
                         hasCompletedOnboarding: preferences.hasCompletedOnboarding

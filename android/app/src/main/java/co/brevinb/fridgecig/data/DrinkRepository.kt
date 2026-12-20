@@ -135,4 +135,15 @@ class DrinkRepository(
         val newly = settings.unlockBadges(earned)
         newly.mapNotNull { BadgeDefinitions.byId[it] }.forEach { _badgeUnlocks.tryEmit(it) }
     }
+
+    /** Friend badges come from Social, not from drinks: Plus One at 1, Fridge Pack at 3. */
+    suspend fun checkFriendBadges(friendCount: Int) {
+        val earned = buildSet {
+            if (friendCount >= 1) add("plus_one")
+            if (friendCount >= 3) add("fridge_pack")
+        }
+        if (earned.isEmpty()) return
+        val newly = settings.unlockBadges(earned)
+        newly.mapNotNull { BadgeDefinitions.byId[it] }.forEach { _badgeUnlocks.tryEmit(it) }
+    }
 }

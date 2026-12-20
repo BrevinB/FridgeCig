@@ -4,8 +4,9 @@
 // to their new anonymous Supabase account, with no sign-in screen.
 //
 // Proof of ownership: before calling, the iOS app writes a one-time random
-// nonce into its OWN UserIdentity record in the CloudKit public database
-// (field `claimNonce`). Only the record's creator can modify it. This function
+// nonce into its OWN UserProfile record in the CloudKit public database
+// (field `claimNonce`). Only the record's creator can modify it. (UserIdentity
+// lives in each user's private database, which a server key can't read.) This function
 // reads that record server-side via CloudKit Web Services (server-to-server
 // key) and only links when the nonce matches. Anyone can't claim someone
 // else's legacy ID, because they can't write that nonce.
@@ -54,14 +55,14 @@ function rawToDer(raw: Uint8Array): Uint8Array {
   return Uint8Array.from([0x30, r.length + s.length + 4, 0x02, r.length, ...r, 0x02, s.length, ...s]);
 }
 
-/** Finds the public UserIdentity record whose `userID` field is the legacy ID. */
+/** Finds the public UserProfile record whose `userID` field is the legacy ID. */
 async function fetchLegacyIdentity(legacyUserId: string) {
   const container = Deno.env.get("CLOUDKIT_CONTAINER")!;
   const env = Deno.env.get("CLOUDKIT_ENV") ?? "production";
   const path = `/database/1/${container}/${env}/public/records/query`;
   const body = JSON.stringify({
     query: {
-      recordType: "UserIdentity",
+      recordType: "UserProfile",
       filterBy: [{ fieldName: "userID", comparator: "EQUALS", fieldValue: { value: legacyUserId } }],
     },
     resultsLimit: 1,

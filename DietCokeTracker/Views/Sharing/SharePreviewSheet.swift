@@ -18,6 +18,9 @@ struct SharePreviewSheet: View {
     @State private var showActivitySheet = false
     @State private var shareFileURL: URL?
     @State private var showStickerPicker = false
+    /// Used when whoever opened this sheet didn't pass `onPremiumTap`.
+    @State private var showingPaywall = false
+    @State private var showingStickerPaywall = false
     @State private var showExpandedPreview = false
     @State private var selectedBackgroundPhoto: UIImage?
 
@@ -119,8 +122,23 @@ struct SharePreviewSheet: View {
             StickerPickerSheet(
                 placedStickers: $customization.stickers,
                 isPremium: isPremium,
-                onPremiumTap: onPremiumTap
+                onPremiumTap: {
+                    if let onPremiumTap {
+                        showStickerPicker = false
+                        onPremiumTap()
+                    } else {
+                        // The picker is itself a sheet, so the paywall opens on top of it.
+                        showingStickerPaywall = true
+                    }
+                    TelemetryService.proGateTapped(ProFeature.shareStyles.rawValue)
+                }
             )
+            .sheet(isPresented: $showingStickerPaywall) {
+                PaywallView(highlight: .shareStyles)
+            }
+        }
+        .sheet(isPresented: $showingPaywall) {
+            PaywallView(highlight: .shareStyles)
         }
         .fullScreenCover(isPresented: $showExpandedPreview) {
             ExpandedStickerArrangeView(
@@ -259,7 +277,7 @@ struct SharePreviewSheet: View {
                             isLocked: theme.isPremium && !isPremium
                         ) {
                             if theme.isPremium && !isPremium {
-                                onPremiumTap?()
+                                premiumTapped()
                             } else {
                                 customization.theme = theme
                             }
@@ -289,7 +307,7 @@ struct SharePreviewSheet: View {
                             isLocked: format.isPremium && !isPremium
                         ) {
                             if format.isPremium && !isPremium {
-                                onPremiumTap?()
+                                premiumTapped()
                             } else {
                                 customization.format = format
                             }
@@ -298,6 +316,16 @@ struct SharePreviewSheet: View {
                 }
                 .padding(.horizontal)
             }
+        }
+    }
+
+    /// A locked theme, format or sticker: the opener's paywall if it has one, else ours.
+    private func premiumTapped() {
+        TelemetryService.proGateTapped(ProFeature.shareStyles.rawValue)
+        if let onPremiumTap {
+            onPremiumTap()
+        } else {
+            showingPaywall = true
         }
     }
 
@@ -310,15 +338,7 @@ struct SharePreviewSheet: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(.secondary)
 
-                if !isPremium {
-                    Text("Premium")
-                        .font(.caption2)
-                        .foregroundColor(.orange)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.orange.opacity(0.15))
-                        .cornerRadius(4)
-                }
+                // Some stickers are free; locked ones carry their own lock in the picker.
 
                 Spacer()
 

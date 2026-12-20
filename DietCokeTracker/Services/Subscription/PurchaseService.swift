@@ -73,12 +73,15 @@ class PurchaseService: NSObject, ObservableObject {
         }
     }
 
-    func purchase(_ package: Package) async throws {
+    /// Returns false when the person cancelled the App Store sheet.
+    @discardableResult
+    func purchase(_ package: Package) async throws -> Bool {
         isPurchasing = true
         defer { isPurchasing = false }
 
         let result = try await Purchases.shared.purchase(package: package)
         updatePremiumStatus(from: result.customerInfo)
+        return !result.userCancelled
     }
 
     func restorePurchases() async throws {

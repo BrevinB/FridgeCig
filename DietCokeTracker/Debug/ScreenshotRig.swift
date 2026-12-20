@@ -12,6 +12,7 @@
 //                            ScreenshotDataManager data (14-day streak, badges,
 //                            friends, activity)
 //      -tab NAME             today | social | badges | cans | stats | history | settings
+//                            (also works without -screenshotDemo, on real data)
 //      -wrappedDemo SLIDE    open Wrapped on sample data, paused on SLIDE
 //                            (intro, total, volume, ... summary; see WrappedSlide)
 //
@@ -44,11 +45,20 @@ struct ScreenshotRigModifier: ViewModifier {
             WrappedStoryView(wrapped: wrapped, startAt: slide, autoplay: false)
         }
         .sheet(isPresented: $paywallDemo) {
-            // -paywall spending|insights|recaps|appIcons|any
+            // -paywall spending|insights|recaps|allyMap|appIcons|any
             let key = UserDefaults.standard.string(forKey: "paywall")
             PaywallView(highlight: ProFeature.allCases.first { "\($0)" == key })
         }
         .task {
+            BridgeSelfTest.runIfRequested()
+            // Real data, but still open a tab (for testing on a simulator).
+            if !Self.isActive, !didRun,
+               let (tab, page) = UserDefaults.standard.string(forKey: "tab").flatMap(Self.tab(named:)) {
+                didRun = true
+                selectedTab = tab
+                morePath = page.map { [$0] } ?? []
+                return
+            }
             guard Self.isActive, !didRun else { return }
             didRun = true
             preferences.hasCompletedOnboarding = true
@@ -85,6 +95,7 @@ struct ScreenshotRigModifier: ViewModifier {
         case "more": (.more, nil)
         case "cans": (.more, .cans)
         case "history": (.more, .history)
+        case "guide": (.more, .guide)
         case "settings": (.more, .settings)
         default: nil
         }

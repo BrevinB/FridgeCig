@@ -567,13 +567,15 @@ struct FunStatsSection: View {
     @EnvironmentObject var store: DrinkStore
     @Environment(\.colorScheme) private var colorScheme
 
+    // By brand: Diet Coke 46mg / 12oz, Coke Zero 34mg, caffeine-free 0.
     var caffeineToday: Double {
-        // DC has ~46mg caffeine per 12oz
-        (store.todayOunces / 12) * 46
+        store.entries
+            .filter { Calendar.current.isDateInToday($0.timestamp) }
+            .reduce(0) { $0 + $1.brand.caffeine(ounces: $1.ounces) }
     }
 
     var totalCaffeine: Double {
-        (store.allTimeOunces / 12) * 46
+        store.entries.reduce(0) { $0 + $1.brand.caffeine(ounces: $1.ounces) }
     }
 
     var body: some View {

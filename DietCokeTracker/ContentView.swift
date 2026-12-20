@@ -362,7 +362,7 @@ private struct ContentViewDeepLinks: ViewModifier {
 // MARK: - More tab
 
 enum MoreDestination: Hashable {
-    case cans, history, settings
+    case cans, history, guide, settings
 }
 
 struct MoreTabView: View {
@@ -374,6 +374,7 @@ struct MoreTabView: View {
             List {
                 row(.cans, title: "Cans", systemImage: "flag.checkered")
                 row(.history, title: "History", systemImage: "clock.fill")
+                row(.guide, title: "Restaurant Guide", systemImage: "fork.knife")
                 row(.settings, title: "Settings", systemImage: "gearshape.fill")
             }
             .navigationTitle("More")
@@ -381,6 +382,7 @@ struct MoreTabView: View {
                 switch destination {
                 case .cans: StateCansView(isPushed: true)
                 case .history: HistoryView(isPushed: true)
+                case .guide: RestaurantGuideView()
                 case .settings: SettingsView(hidesDoneButton: true)
                 }
             }

@@ -18,11 +18,13 @@ struct DrinkEntry: Identifiable, Equatable {
     /// default price for its type" (see PriceBook), so changing a default
     /// updates past drinks that don't have their own price.
     var price: Double?
+    /// The restaurant it came from, picked in Add Drink ("Chick-fil-A").
+    var placeName: String?
 
     /// Immutable timestamp of when the entry was actually created (for audit trail)
     let createdAt: Date
 
-    init(id: UUID = UUID(), type: DrinkType, brand: BeverageBrand = .dietCoke, timestamp: Date = Date(), note: String? = nil, specialEdition: SpecialEdition? = nil, customOunces: Double? = nil, rating: DrinkRating? = nil, photoFilename: String? = nil, stateCode: String? = nil, price: Double? = nil, createdAt: Date = Date()) {
+    init(id: UUID = UUID(), type: DrinkType, brand: BeverageBrand = .dietCoke, timestamp: Date = Date(), note: String? = nil, specialEdition: SpecialEdition? = nil, customOunces: Double? = nil, rating: DrinkRating? = nil, photoFilename: String? = nil, stateCode: String? = nil, price: Double? = nil, placeName: String? = nil, createdAt: Date = Date()) {
         self.id = id
         self.type = type
         self.brand = brand
@@ -34,6 +36,7 @@ struct DrinkEntry: Identifiable, Equatable {
         self.photoFilename = photoFilename
         self.stateCode = stateCode
         self.price = price
+        self.placeName = placeName
         self.createdAt = createdAt
     }
 
@@ -46,7 +49,7 @@ struct DrinkEntry: Identifiable, Equatable {
 
 extension DrinkEntry: Codable {
     enum CodingKeys: String, CodingKey {
-        case id, type, brand, timestamp, note, specialEdition, customOunces, rating, photoFilename, stateCode, price, createdAt
+        case id, type, brand, timestamp, note, specialEdition, customOunces, rating, photoFilename, stateCode, price, placeName, createdAt
     }
 
     init(from decoder: Decoder) throws {
@@ -66,6 +69,7 @@ extension DrinkEntry: Codable {
         photoFilename = try container.decodeIfPresent(String.self, forKey: .photoFilename)
         stateCode = try container.decodeIfPresent(String.self, forKey: .stateCode)
         price = try container.decodeIfPresent(Double.self, forKey: .price)
+        placeName = try container.decodeIfPresent(String.self, forKey: .placeName)
         // Default createdAt to timestamp for existing entries (backwards compatibility)
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? timestamp
     }
@@ -83,6 +87,7 @@ extension DrinkEntry: Codable {
         try container.encodeIfPresent(photoFilename, forKey: .photoFilename)
         try container.encodeIfPresent(stateCode, forKey: .stateCode)
         try container.encodeIfPresent(price, forKey: .price)
+        try container.encodeIfPresent(placeName, forKey: .placeName)
         try container.encode(createdAt, forKey: .createdAt)
     }
 
@@ -207,6 +212,7 @@ extension DrinkEntry {
         self.photoFilename = record["photoFilename"] as? String
         self.stateCode = record["stateCode"] as? String
         self.price = record["price"] as? Double
+        self.placeName = record["placeName"] as? String
 
         // Default createdAt to timestamp for older records
         self.createdAt = record["createdAt"] as? Date ?? timestamp
@@ -240,6 +246,8 @@ extension DrinkEntry {
         // New CloudKit field: deploy the schema to Production before shipping.
         // nil leaves the key off the record, so unpriced drinks sync either way.
         record["price"] = price
+        // New CloudKit field too (String). Same deal: deploy the schema first.
+        record["placeName"] = placeName
         record["createdAt"] = createdAt
     }
 }

@@ -122,6 +122,7 @@ struct SocialMainView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedSection: SocialSection = .feed
     @State private var showingAddFriendFromDeepLink = false
+    @State private var showingInbox = false
 
     enum SocialSection: String, CaseIterable {
         case feed = "Feed"
@@ -189,6 +190,17 @@ struct SocialMainView: View {
             }
             .background(backgroundColor.ignoresSafeArea())
             .navigationTitle("Social")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    InboxBellButton { showingInbox = true }
+                }
+            }
+            .sheet(isPresented: $showingInbox) {
+                InboxView(onOpenFriends: { selectedSection = .friends })
+            }
+            .onChange(of: deepLinkHandler.shouldShowInbox) { _, show in
+                if show { showingInbox = true; deepLinkHandler.shouldShowInbox = false }
+            }
             .navigationDestination(for: UserProfile.self) { friend in
                 FriendDetailView(friend: friend)
             }
@@ -227,7 +239,13 @@ struct SocialMainView: View {
                 if shouldNavigate { navigateToGlobalFeed() }
             }
             .onAppear {
+                #if DEBUG
+                // Screenshot rig: -socialSection Leaderboard
+                if let raw = UserDefaults.standard.string(forKey: "socialSection"),
+                   let section = SocialSection(rawValue: raw) { selectedSection = section }
+                #endif
                 if deepLinkHandler.shouldNavigateToGlobalFeed { navigateToGlobalFeed() }
+                if deepLinkHandler.shouldShowInbox { showingInbox = true; deepLinkHandler.shouldShowInbox = false }
             }
             .sheet(isPresented: $showingAddFriendFromDeepLink, onDismiss: {
                 deepLinkHandler.clearPendingFriendCode()
@@ -303,6 +321,8 @@ private struct SocialTabButton: View {
                 Text(section.rawValue)
                     .font(.caption2)
                     .fontWeight(isSelected ? .semibold : .medium)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .foregroundColor(isSelected ? .dietCokeRed : .dietCokeDarkSilver)
             .frame(maxWidth: .infinity)

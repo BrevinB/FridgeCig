@@ -96,6 +96,38 @@ struct WhatsNewRelease: Identifiable {
 
     /// Releases in reverse chronological order — newest first.
     static let allReleases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.6.0", features: [
+            WhatsNewFeature(
+                icon: "fork.knife",
+                iconColor: .red,
+                title: "Restaurant Guide",
+                description: "See which spots near you pour real Diet Coke, and confirm it with one tap. Find it under More, or on Today when you're at one."
+            ),
+            WhatsNewFeature(
+                icon: "bell.badge.fill",
+                iconColor: .pink,
+                title: "Reactions & Notifications",
+                description: "Tap the clap on any post to react with 👏 🔥 😍 😂 🥤. The new bell in Social shows who reacted to your posts, and invites are easier to send."
+            ),
+            WhatsNewFeature(
+                icon: "person.2.fill",
+                iconColor: .green,
+                title: "Android Beta",
+                description: "FridgeCig is coming to Android, starting with a beta. Friends on it can add you with your friend code and show up in your friends, feed and leaderboard."
+            ),
+            WhatsNewFeature(
+                icon: "cup.and.saucer.fill",
+                iconColor: .orange,
+                title: "7-Eleven & Sonic Sizes",
+                description: "Big Gulp, Super Big Gulp, Double Gulp and every Sonic size up to the Route 44."
+            ),
+            WhatsNewFeature(
+                icon: "crown.fill",
+                iconColor: .yellow,
+                title: "More in Pro",
+                description: "Track what your habit costs, dig into deeper stats, get monthly recaps and pick a new app icon."
+            )
+        ]),
         WhatsNewRelease(version: "2.5.3", features: [
             WhatsNewFeature(
                 icon: "square.and.arrow.down.fill",

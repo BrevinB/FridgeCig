@@ -236,14 +236,7 @@ enum WrappedPersona: String, CaseIterable, Equatable {
 // MARK: - Calculator
 
 enum WrappedCalculator {
-    /// Caffeine per fluid ounce: Diet Coke 46mg / 12oz, Coke Zero 34mg / 12oz.
-    static func caffeinePerOunce(_ brand: BeverageBrand) -> Double {
-        switch brand {
-        case .dietCoke: return 46.0 / 12.0
-        case .cokeZero: return 34.0 / 12.0
-        case .dietCokeCaffeineFree, .cokeZeroCaffeineFree: return 0
-        }
-    }
+    static func caffeinePerOunce(_ brand: BeverageBrand) -> Double { brand.caffeinePerOunce }
 
     /// - Parameters:
     ///   - entries: all entries; anything outside `year` is ignored.
@@ -485,7 +478,7 @@ enum WrappedCalculator {
         }
 
         let fountainShare = Double(types
-            .filter { [.fountain, .mcdonalds, .chickfila].contains($0.type.category) }
+            .filter { [.fountain, .mcdonalds, .chickfila, .sonic, .sevenEleven].contains($0.type.category) }
             .reduce(0) { $0 + $1.count }) / t
         let topShare = Double(types.first?.count ?? 0) / t
 

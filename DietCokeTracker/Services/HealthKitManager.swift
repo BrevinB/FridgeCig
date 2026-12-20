@@ -9,9 +9,6 @@ class HealthKitManager: ObservableObject {
 
     private let healthStore = HKHealthStore()
 
-    /// Caffeine per 12oz of DC (mg)
-    static let caffeinePerTwelveOunces: Double = Constants.HealthKit.caffeinePerTwelveOunces
-
     @Published var isAuthorized = false
     @Published var authorizationStatus: HKAuthorizationStatus = .notDetermined
     @Published var isHealthKitAvailable = HKHealthStore.isHealthDataAvailable()
@@ -24,12 +21,25 @@ class HealthKitManager: ObservableObject {
         }
     }
 
+    /// Also log each drink's fluid ounces as Water. Off by default: not everyone wants soda
+    /// counted toward their water goal.
+    @Published var isWaterLogEnabled: Bool {
+        didSet {
+            UserDefaults(suiteName: SharedDataManager.appGroupID)?
+                .set(isWaterLogEnabled, forKey: "healthKitWaterLogEnabled")
+        }
+    }
+    @Published var isWaterAuthorized = false
+
     private let caffeineType = HKQuantityType(.dietaryCaffeine)
+    private let waterType = HKQuantityType(.dietaryWater)
 
     private init() {
         // Load auto-log preference
         self.isAutoLogEnabled = UserDefaults(suiteName: SharedDataManager.appGroupID)?
             .bool(forKey: "healthKitAutoLogEnabled") ?? false
+        self.isWaterLogEnabled = UserDefaults(suiteName: SharedDataManager.appGroupID)?
+            .bool(forKey: "healthKitWaterLogEnabled") ?? false
 
         // Check current authorization status
         Task {
@@ -45,7 +55,7 @@ class HealthKitManager: ObservableObject {
             throw HealthKitError.notAvailable
         }
 
-        let typesToWrite: Set<HKSampleType> = [caffeineType]
+        let typesToWrite: Set<HKSampleType> = [caffeineType, waterType]
         let typesToRead: Set<HKObjectType> = [caffeineType]
 
         try await healthStore.requestAuthorization(toShare: typesToWrite, read: typesToRead)
@@ -63,18 +73,14 @@ class HealthKitManager: ObservableObject {
 
         authorizationStatus = healthStore.authorizationStatus(for: caffeineType)
         isAuthorized = authorizationStatus == .sharingAuthorized
+        isWaterAuthorized = healthStore.authorizationStatus(for: waterType) == .sharingAuthorized
     }
 
     // MARK: - Caffeine Logging
 
     /// Calculate caffeine content from ounces
     static func calculateCaffeine(ounces: Double, brand: BeverageBrand) -> Double {
-        // Check if caffeine-free
-        if brand.isCaffeineFree {
-            return 0
-        }
-        // DC has ~46mg caffeine per 12oz
-        return (ounces / 12.0) * caffeinePerTwelveOunces
+        brand.caffeine(ounces: ounces)
     }
 
     /// Log caffeine intake to HealthKit
@@ -109,11 +115,27 @@ class HealthKitManager: ObservableObject {
         AppLogger.healthKit.info("Logged \(mg)mg caffeine at \(date)")
     }
 
-    /// Log caffeine from a drink entry
+    /// Log caffeine (and water, if turned on) from a drink entry
     func logDrink(entry: DrinkEntry) async throws {
+        if isWaterLogEnabled && isWaterAuthorized && entry.ounces > 0 {
+            try await logWater(ounces: entry.ounces, date: entry.timestamp, entryID: entry.id.uuidString)
+        }
         guard isAutoLogEnabled else { return }
         let caffeineAmount = Self.calculateCaffeine(ounces: entry.ounces, brand: entry.brand)
         try await logCaffeine(mg: caffeineAmount, date: entry.timestamp, entryID: entry.id.uuidString)
+    }
+
+    /// Log a drink's fluid ounces as Water
+    func logWater(ounces: Double, date: Date, entryID: String) async throws {
+        let sample = HKQuantitySample(
+            type: waterType,
+            quantity: HKQuantity(unit: .fluidOunceUS(), doubleValue: ounces),
+            start: date,
+            end: date,
+            metadata: [HKMetadataKeyWasUserEntered: false, "source": "FridgeCig", "entryID": entryID]
+        )
+        try await healthStore.save(sample)
+        AppLogger.healthKit.info("Logged \(ounces)oz water at \(date)")
     }
 
     /// Log caffeine from drink parameters (used when adding drinks)
@@ -127,20 +149,24 @@ class HealthKitManager: ObservableObject {
 
     /// Delete caffeine sample for a drink entry
     func deleteDrink(entry: DrinkEntry) async throws {
-        guard isAuthorized else { return }
-        guard isAutoLogEnabled else { return }
-
-        // Find and delete samples matching this entry
-        let samples = try await findSamples(forEntryID: entry.id.uuidString, date: entry.timestamp)
+        // Remove whatever FridgeCig wrote for this drink, caffeine and water, even if a
+        // toggle has since been turned off.
+        var samples: [HKSample] = []
+        if isAuthorized {
+            samples += try await findSamples(of: caffeineType, forEntryID: entry.id.uuidString, date: entry.timestamp)
+        }
+        if isWaterAuthorized {
+            samples += try await findSamples(of: waterType, forEntryID: entry.id.uuidString, date: entry.timestamp)
+        }
 
         if !samples.isEmpty {
             try await healthStore.delete(samples)
-            AppLogger.healthKit.info("Deleted \(samples.count) caffeine sample(s) for entry \(entry.id)")
+            AppLogger.healthKit.info("Deleted \(samples.count) Health sample(s) for entry \(entry.id)")
         }
     }
 
     /// Find caffeine samples for a specific entry
-    private func findSamples(forEntryID entryID: String, date: Date) async throws -> [HKSample] {
+    private func findSamples(of type: HKSampleType, forEntryID entryID: String, date: Date) async throws -> [HKSample] {
         // Search within a small time window around the entry timestamp
         let calendar = Calendar.current
         let startDate = calendar.date(byAdding: .second, value: -1, to: date) ?? date
@@ -154,7 +180,7 @@ class HealthKitManager: ObservableObject {
 
         return try await withCheckedThrowingContinuation { continuation in
             let query = HKSampleQuery(
-                sampleType: caffeineType,
+                sampleType: type,
                 predicate: datePredicate,
                 limit: HKObjectQueryNoLimit,
                 sortDescriptors: nil

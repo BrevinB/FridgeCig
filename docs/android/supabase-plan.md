@@ -67,3 +67,15 @@ Files:
 2. iOS: `SupabaseSocialService` behind the existing service protocols; dual-write during rollout.
 3. Export + backfill legacy data; ship the iOS build that claims identities.
 4. Android: Supabase Kotlin client (`io.github.jan-tennert.supabase`) for the Social tab.
+
+## Status (2026-12-15)
+
+- **Android social is built** (`android/.../social/`): anonymous session, profile + leaderboard mirror,
+  friend codes, requests/accept/remove/block, friends leaderboard, feed (drinks, badges, 7/30/100/365
+  streaks) with cheers, delete and report. Posts use the iOS `ActivityPayload` keys. Tested end to end
+  against a local stack. Not yet: global photo feed, photo posts, push, Block Store.
+- **iOS still reads friends and the feed from CloudKit** (it only mirrors its profile). Until step 2
+  lands, an Android user can find an iPhone user's code and send a request, but the iPhone app can't
+  see or accept it.
+- Local testing: `supabase start` (move `supabase/.temp/rest-version` aside if PostgREST fails to pull),
+  then `./gradlew installDebug -PsupabaseUrl=http://10.0.2.2:54321 -PsupabaseKey=<local publishable key>`.

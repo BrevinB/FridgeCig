@@ -6,7 +6,10 @@ import os
 @MainActor
 class IdentityService: ObservableObject {
     @Published var currentIdentity: UserIdentity?
-    @Published var currentProfile: UserProfile?
+    @Published var currentProfile: UserProfile? {
+        // Mirror to Supabase (debounced) during the CloudKit → Supabase rollout.
+        didSet { if let currentProfile { SupabaseService.shared.scheduleProfileMirror(currentProfile) } }
+    }
     @Published var state: IdentityState = .loading
     @Published var error: IdentityError?
 
@@ -41,6 +44,7 @@ class IdentityService: ObservableObject {
 
     init(cloudKitManager: CloudKitManager) {
         self.cloudKitManager = cloudKitManager
+        SupabaseService.shared.configure(cloudKitManager: cloudKitManager)
     }
 
     // MARK: - Initialization

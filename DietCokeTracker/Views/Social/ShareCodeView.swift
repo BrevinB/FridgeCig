@@ -32,7 +32,7 @@ struct ShareCodeView: View {
             VStack(spacing: 24) {
                 // Your Code Section
                 if let identity = identityService.currentIdentity {
-                    YourCodeCard(friendCode: identity.friendCode)
+                    YourCodeCard(friendCode: identity.friendCode, displayName: identity.displayName)
                 }
 
                 // Enter Code Section
@@ -127,6 +127,7 @@ struct ShareCodeView: View {
 
 private struct YourCodeCard: View {
     let friendCode: String
+    var displayName: String? = nil
     @State private var copied = false
 
     var body: some View {
@@ -166,10 +167,7 @@ private struct YourCodeCard: View {
                     .cornerRadius(8)
                 }
 
-                ShareLink(
-                    item: DeepLinkHandler.friendCodeURL(code: friendCode),
-                    message: Text("Add me on FridgeCig!")
-                ) {
+                ShareLink(item: DeepLinkHandler.friendShareText(code: friendCode, displayName: displayName)) {
                     HStack {
                         Image(systemName: "square.and.arrow.up")
                         Text("Share")
@@ -182,6 +180,7 @@ private struct YourCodeCard: View {
                     .background(Color.dietCokeRed.opacity(0.1))
                     .cornerRadius(8)
                 }
+                .simultaneousGesture(TapGesture().onEnded { TelemetryService.inviteShared(source: "shareCode") })
             }
 
             Text("Share this code with friends")

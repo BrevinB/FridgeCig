@@ -19,6 +19,13 @@ enum DrinkType: String, CaseIterable, Codable, Identifiable {
     case glassBottle = "Glass Bottle"
     case glassWithIce = "Glass with Ice"
     case cafeFreestyle = "Freestyle Machine"
+    case sevenElevenBigGulp = "7-Eleven Big Gulp"
+    case sevenElevenSuperBigGulp = "7-Eleven Super Big Gulp"
+    case sevenElevenDoubleGulp = "7-Eleven Double Gulp"
+    case sonicSmall = "Sonic Small"
+    case sonicMedium = "Sonic Medium"
+    case sonicLarge = "Sonic Large"
+    case sonicRoute44 = "Sonic Route 44"
 
     var id: String { rawValue }
 
@@ -44,6 +51,10 @@ enum DrinkType: String, CaseIterable, Codable, Identifiable {
             return "fountain-cup"
         case .cafeFreestyle:
             return "drop.circle.fill"
+        case .sevenElevenBigGulp, .sevenElevenSuperBigGulp, .sevenElevenDoubleGulp:
+            return "7.circle.fill"
+        case .sonicSmall, .sonicMedium, .sonicLarge, .sonicRoute44:
+            return "s.circle.fill"
         }
     }
 
@@ -51,7 +62,9 @@ enum DrinkType: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .mcdonaldsSmall, .mcdonaldsMedium, .mcdonaldsLarge,
              .chickfilaSmall, .chickfilaMedium, .chickfilaLarge,
-             .cafeFreestyle:
+             .cafeFreestyle,
+             .sevenElevenBigGulp, .sevenElevenSuperBigGulp, .sevenElevenDoubleGulp,
+             .sonicSmall, .sonicMedium, .sonicLarge, .sonicRoute44:
             return false
         case .regularCan, .tallCan, .miniCan, .bottle20oz, .bottle2Liter,
              .glassBottle, .glassWithIce, .fountainSmall, .fountainMedium, .fountainLarge:
@@ -89,6 +102,14 @@ enum DrinkType: String, CaseIterable, Codable, Identifiable {
             return 30
         case .cafeFreestyle:
             return 20
+        // Chain cup sizes; can vary a little by store.
+        case .sevenElevenBigGulp: return 30
+        case .sevenElevenSuperBigGulp: return 44
+        case .sevenElevenDoubleGulp: return 50
+        case .sonicSmall: return 14
+        case .sonicMedium: return 20
+        case .sonicLarge: return 32
+        case .sonicRoute44: return 44
         }
     }
 
@@ -104,6 +125,10 @@ enum DrinkType: String, CaseIterable, Codable, Identifiable {
             return .chickfila
         case .fountainSmall, .fountainMedium, .fountainLarge, .cafeFreestyle, .glassWithIce:
             return .fountain
+        case .sevenElevenBigGulp, .sevenElevenSuperBigGulp, .sevenElevenDoubleGulp:
+            return .sevenEleven
+        case .sonicSmall, .sonicMedium, .sonicLarge, .sonicRoute44:
+            return .sonic
         }
     }
 
@@ -130,6 +155,13 @@ enum DrinkType: String, CaseIterable, Codable, Identifiable {
         case .glassBottle: return "Glass Btl"
         case .glassWithIce: return "Glass"
         case .cafeFreestyle: return "Freestyle"
+        case .sevenElevenBigGulp: return "Big Gulp"
+        case .sevenElevenSuperBigGulp: return "Super Gulp"
+        case .sevenElevenDoubleGulp: return "Dbl Gulp"
+        case .sonicSmall: return "Sonic S"
+        case .sonicMedium: return "Sonic M"
+        case .sonicLarge: return "Sonic L"
+        case .sonicRoute44: return "Rt 44"
         }
     }
 }
@@ -140,6 +172,8 @@ enum DrinkCategory: String, CaseIterable, Codable, Identifiable {
     case bottles = "Bottles"
     case mcdonalds = "McDonald's"
     case chickfila = "Chick-fil-A"
+    case sevenEleven = "7-Eleven"
+    case sonic = "Sonic"
     case fountain = "Fountain"
 
     var types: [DrinkType] {
@@ -152,13 +186,15 @@ enum DrinkCategory: String, CaseIterable, Codable, Identifiable {
         case .bottles: return "bottle"
         case .mcdonalds: return "m.circle.fill"
         case .chickfila: return "c.circle.fill"
+        case .sevenEleven: return "7.circle.fill"
+        case .sonic: return "s.circle.fill"
         case .fountain: return "fountain-cup"
         }
     }
 
     var usesCustomIcon: Bool {
         switch self {
-        case .mcdonalds, .chickfila:
+        case .mcdonalds, .chickfila, .sevenEleven, .sonic:
             return false
         default:
             return true

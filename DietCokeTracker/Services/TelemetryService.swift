@@ -69,9 +69,52 @@ enum TelemetryService {
         signal("Paywall.viewed", parameters: ["highlight": highlight ?? "none"])
     }
 
+    // MARK: - Purchases
+
+    /// `highlight` is the Pro feature that opened the paywall ("none" from Settings and similar).
+    static func purchaseStarted(plan: String, productID: String, highlight: String?) {
+        signal("Purchase.started", parameters: ["plan": plan, "productID": productID, "highlight": highlight ?? "none"])
+    }
+
+    /// `result`: completed, cancelled, failed, or pending (completed but Pro not active yet).
+    static func purchaseFinished(result: String, plan: String, productID: String, highlight: String?, reason: String? = nil) {
+        var p = ["result": result, "plan": plan, "productID": productID, "highlight": highlight ?? "none"]
+        if let reason { p["reason"] = String(reason.prefix(80)) }
+        signal("Purchase.finished", parameters: p)
+    }
+
+    static func restoreFinished(result: String, highlight: String?) {
+        signal("Purchase.restored", parameters: ["result": result, "highlight": highlight ?? "none"])
+    }
+
+    // MARK: - Word of mouth
+
+    /// Someone opened the share sheet for their friend invite. `source`: where from.
+    static func inviteShared(source: String) {
+        signal("Invite.shared", parameters: ["source": source])
+    }
+
+    static func reactionSent(_ reaction: String, isGlobal: Bool) {
+        signal("Reaction.sent", parameters: ["reaction": reaction, "isGlobal": String(isGlobal)])
+    }
+
+    static func inboxOpened(unread: Int) {
+        signal("Inbox.opened", parameters: ["unread": String(unread)])
+    }
+
+    // MARK: - Restaurant Guide
+
+    static func guideOpened(source: String) {
+        signal("Guide.opened", parameters: ["source": source])
+    }
+
     /// Someone tapped a locked Pro preview.
     static func proGateTapped(_ feature: String) {
         signal("Pro.gateTapped", parameters: ["feature": feature])
+    }
+
+    static func restaurantReported(pour: String, source: String) {
+        signal("Guide.reported", parameters: ["pour": pour, "source": source])
     }
 
     static func drinkLogged(entry: DrinkEntry, hasPhoto: Bool, visibility: PostVisibility, totalDrinks: Int) {
@@ -82,6 +125,9 @@ enum TelemetryService {
             "hasNote": String(entry.note?.isEmpty == false),
             "rating": entry.rating.map { String($0.rawValue) } ?? "none",
             "visibility": visibility.rawValue,
+            "hasPrice": String(entry.price != nil),
+            "hasPlace": String(entry.placeName?.isEmpty == false),
+            "isSpecialEdition": String(entry.specialEdition != nil),
             "totalDrinks": String(totalDrinks),
             "isFirstDrink": String(totalDrinks == 1)
         ])
