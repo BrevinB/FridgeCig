@@ -8,9 +8,6 @@ enum Constants {
     enum Streaks {
         static let milestones = [7, 14, 30, 60, 90, 100, 180, 365]
     }
-    enum HealthKit {
-        static let caffeinePerTwelveOunces: Double = 46
-    }
     enum AppLinks {
         /// Public download link appended to every shared card's caption so each
         /// share is a tappable acquisition channel.

@@ -8,6 +8,7 @@ struct EditEntrySheet: View {
     let entry: DrinkEntry
     @State private var selectedDateTime: Date
     @State private var selectedRating: DrinkRating?
+    @State private var priceText: String = ""
     @State private var showingFullScreenPhoto = false
     @State private var showCalendar = false
     @State private var showingShareSheet = false
@@ -280,10 +281,18 @@ struct EditEntrySheet: View {
                     .padding()
                     .dietCokeCard()
 
+                    PriceInputSection(priceText: $priceText, type: entry.type)
+                        .onAppear {
+                            if priceText.isEmpty, let price = entry.price {
+                                priceText = String(format: "%.2f", price)
+                            }
+                        }
+
                     // Save button
                     Button {
                         store.updateTimestamp(for: entry, timestamp: selectedDateTime)
                         store.updateRating(for: entry, rating: selectedRating)
+                        store.updatePrice(for: entry, price: PriceBook.parse(priceText))
                         dismiss()
                     } label: {
                         HStack {

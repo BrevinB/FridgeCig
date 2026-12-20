@@ -288,7 +288,7 @@ struct ActivityItemRow: View {
             // Actions
             HStack {
                 if !activity.isLocalOnly {
-                    CheersButton(activity: activity)
+                    ReactionButton(activity: activity)
                 }
 
                 Spacer()

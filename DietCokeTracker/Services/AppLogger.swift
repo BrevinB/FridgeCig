@@ -13,6 +13,7 @@ enum AppLogger {
     static let notifications = Logger(subsystem: subsystem, category: "Notifications")
     static let store = Logger(subsystem: subsystem, category: "Store")
     static let photos = Logger(subsystem: subsystem, category: "Photos")
+    static let supabase = Logger(subsystem: subsystem, category: "Supabase")
     static let purchases = Logger(subsystem: subsystem, category: "Purchases")
     static let identity = Logger(subsystem: subsystem, category: "Identity")
     static let globalFeed = Logger(subsystem: subsystem, category: "GlobalFeed")

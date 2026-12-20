@@ -447,6 +447,12 @@ struct BadgeDefinitions {
         Badge(id: "two_liter_legend", type: .lifestyle, title: "2 Liter Legend",
               description: "Log a 2 liter. Sharing? What's that?", icon: "figure.stand", rarity: .rare),
 
+        // Friends
+        Badge(id: "plus_one", type: .lifestyle, title: "Plus One",
+              description: "Add your first friend. Fridge cigs are better shared.", icon: "person.2.fill", rarity: .common),
+        Badge(id: "fridge_pack", type: .lifestyle, title: "Fridge Pack",
+              description: "Have 3 friends on FridgeCig. Every 12-pack starts somewhere.", icon: "person.3.fill", rarity: .rare),
+
         // Fast food specific
         Badge(id: "mclovin_it", type: .lifestyle, title: "McLOVIN' It",
               description: "Log 5 McDonald's {drinks}. Ba da ba ba baa.", icon: "m.circle.fill", rarity: .uncommon),

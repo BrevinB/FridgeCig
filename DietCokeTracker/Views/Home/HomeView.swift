@@ -22,7 +22,11 @@ struct HomeView: View {
                 ScrollView {
                     VStack(spacing: 20) {
                         WrappedEntryPoint(source: "home")
-                        TodaySummaryCard()
+                        // Stacked tight: the guide card adds its own gap, and none when hidden.
+                        VStack(spacing: 0) {
+                            TodaySummaryCard()
+                            TodayGuideCard()
+                        }
                         TodayDrinksSection()
                         HomeActivityFeedSection()
 

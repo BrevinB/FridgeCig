@@ -15,12 +15,17 @@ class ActivityFeedService: ObservableObject {
     let globalPhotoPosted = PassthroughSubject<ActivityItem, Never>()
 
     /// Emits when cheers are updated (activityID, newCount, newUserIDs)
-    let cheersUpdated = PassthroughSubject<(UUID, Int, [String]), Never>()
+    /// Android friends' reactions on my posts, with when they reacted (Supabase knows; CloudKit doesn't).
+    @Published private(set) var androidReactionsOnMine: [UUID: [SocialBridge.BridgedReaction]] = [:]
+
+    /// (activity, count, who reacted, reaction entries): keeps the Global feed in step.
+    let cheersUpdated = PassthroughSubject<(UUID, Int, [String], [String]), Never>()
 
     private let cloudKitManager: CloudKitManager
     private let preferencesKey = "UserSharingPreferences"
     private var friendIDs: [String] = []
     private var currentUserID: String?
+    var myUserID: String? { currentUserID }
     private var currentProfilePhotoID: String?
     private var currentProfileEmoji: String?
     private var blockedUserIDs: Set<String> = []
@@ -117,9 +122,26 @@ class ActivityFeedService: ObservableObject {
             AppLogger.activity.info("Fetched \(privateRecords.count) private records from CloudKit")
 
             let allRecords = publicRecords + privateRecords
-            let fetchedActivities = allRecords.compactMap { ActivityItem(from: $0) }
+            var fetchedActivities = allRecords.compactMap { ActivityItem(from: $0) }
                 .filter { !blockedUserIDs.contains($0.userID) }
                 .filter { $0.visibility != .onlyMe || $0.userID == currentUserID }
+
+            // Friends on Android post to Supabase; cheers from them land there too.
+            let bridged = await loadBridgedFeed(mine: fetchedActivities.filter { $0.userID == currentUserID }.map(\.id))
+            for index in fetchedActivities.indices {
+                if let extra = bridged.cheersOnMine[fetchedActivities[index].id] {
+                    let ids = fetchedActivities[index].cheersUserIDs
+                    let added = extra.filter { !ids.contains($0) }
+                    fetchedActivities[index].cheersUserIDs += added
+                    fetchedActivities[index].cheersCount += added.count
+                }
+                if let reactions = bridged.reactionsOnMine[fetchedActivities[index].id] {
+                    let extra = reactions.filter { $0.reaction != .cheers }.map { "\($0.userID)|\($0.reaction.rawValue)" }
+                    if !extra.isEmpty { fetchedActivities[index].reactionEntries = (fetchedActivities[index].reactionEntries ?? []) + extra }
+                }
+            }
+            androidReactionsOnMine = bridged.reactionsOnMine
+            fetchedActivities += bridged.items.filter { !blockedUserIDs.contains($0.userID) }
             AppLogger.activity.debug("Parsed \(fetchedActivities.count) activities")
 
             // Merge fetched activities with local ones (keep local activities that aren't in CloudKit yet)
@@ -147,6 +169,13 @@ class ActivityFeedService: ObservableObject {
             AppLogger.activity.error("Failed to fetch activities: \(error.localizedDescription)")
             // Keep existing activities on error
         }
+    }
+
+    private func loadBridgedFeed(mine: [UUID]) async -> SocialBridge.FeedSnapshot {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "screenshotDemo") { return .init() }
+        #endif
+        return await SocialBridge.shared.loadFeed(myActivityIDs: mine)
     }
 
     private func fetchActivityRecords() async throws -> [CKRecord] {
@@ -281,6 +310,7 @@ class ActivityFeedService: ObservableObject {
         activities.removeAll { activity in
             activity.type == .drinkLog && activity.payload.drinkEntryID == entryID
         }
+        SocialBridge.shared.deleteMirrored(drinkEntryID: entryID)
 
         // Try public DB first
         do {
@@ -400,6 +430,13 @@ class ActivityFeedService: ObservableObject {
         // Add to local list immediately
         activities.insert(activity, at: 0)
 
+        // Friends on Android read posts from Supabase.
+        #if DEBUG
+        if !UserDefaults.standard.bool(forKey: "screenshotDemo") { SocialBridge.shared.mirror(activity) }
+        #else
+        SocialBridge.shared.mirror(activity)
+        #endif
+
         do {
             let record = activity.toCKRecord()
             if activity.visibility == .onlyMe {
@@ -421,32 +458,40 @@ class ActivityFeedService: ObservableObject {
 
     // MARK: - Cheers (Reactions)
 
+    /// Tap on the reaction button: 🎉 if you haven't reacted, otherwise takes your reaction back.
     func toggleCheers(for activity: ActivityItem) async {
+        await setReaction(myReaction(on: activity) == nil ? .cheers : nil, on: activity)
+    }
+
+    /// Your reaction on a post, from the live copy when there is one.
+    func myReaction(on activity: ActivityItem) -> Reaction? {
+        guard let currentID = currentUserID else { return nil }
+        let live = activities.first(where: { $0.id == activity.id }) ?? activity
+        return live.reactions[currentID]
+    }
+
+    /// Sets your reaction (nil removes it). Writes `cheersUserIDs` too, so older app
+    /// versions still see the reaction, as a 🎉.
+    func setReaction(_ reaction: Reaction?, on activity: ActivityItem) async {
         guard let currentID = currentUserID else { return }
+        let live = activities.first(where: { $0.id == activity.id }) ?? activity
+        let updated = ActivityItem.applying(reaction, by: currentID, cheers: live.cheersUserIDs, entries: live.reactionEntries)
 
-        // Build updated cheers data from the source of truth
-        var cheersUserIDs = activity.cheersUserIDs
-        var cheersCount = activity.cheersCount
-
-        if cheersUserIDs.contains(currentID) {
-            cheersUserIDs.removeAll { $0 == currentID }
-            cheersCount = max(0, cheersCount - 1)
-        } else {
-            cheersUserIDs.append(currentID)
-            cheersCount += 1
-        }
-
-        // Update in activities list (friends feed) if present
         if let index = activities.firstIndex(where: { $0.id == activity.id }) {
-            activities[index].cheersUserIDs = cheersUserIDs
-            activities[index].cheersCount = cheersCount
+            activities[index].cheersUserIDs = updated.cheers
+            activities[index].cheersCount = updated.cheers.count
+            activities[index].reactionEntries = updated.entries
+        }
+        // Notify so GlobalFeedService can update too
+        cheersUpdated.send((activity.id, updated.cheers.count, updated.cheers, updated.entries))
+        if reaction != nil { TelemetryService.reactionSent(reaction!.rawValue, isGlobal: activity.isGlobalPhoto) }
+
+        // A friend on Android: the post and its reactions live in Supabase.
+        if SocialBridge.shared.isBridged(userID: activity.userID) {
+            await SocialBridge.shared.setReaction(activityID: activity.id, reaction: reaction)
+            return
         }
 
-        // Notify so GlobalFeedService can update too
-        cheersUpdated.send((activity.id, cheersCount, cheersUserIDs))
-
-        // Sync to cloud with conflict resolution
-        let userToToggle = currentID
         do {
             let predicate = NSPredicate(format: "activityID == %@", activity.id.uuidString)
             let records = try await cloudKitManager.fetchFromPublic(
@@ -454,25 +499,24 @@ class ActivityFeedService: ObservableObject {
                 predicate: predicate,
                 limit: 1
             )
-
-            if let existingRecord = records.first {
-                existingRecord["cheersCount"] = cheersCount
-                existingRecord["cheersUserIDs"] = cheersUserIDs
-
-                try await cloudKitManager.saveToPublicWithConflictResolution(existingRecord) { serverRecord, localRecord in
-                    // Merge: re-apply the toggle on top of the server's current state
-                    var serverUserIDs = serverRecord["cheersUserIDs"] as? [String] ?? []
-                    if serverUserIDs.contains(userToToggle) {
-                        serverUserIDs.removeAll { $0 == userToToggle }
-                    } else {
-                        serverUserIDs.append(userToToggle)
-                    }
-                    serverRecord["cheersUserIDs"] = serverUserIDs
-                    serverRecord["cheersCount"] = serverUserIDs.count
-                }
+            guard let existingRecord = records.first else { return }
+            func apply(to record: CKRecord) {
+                let next = ActivityItem.applying(
+                    reaction, by: currentID,
+                    cheers: record["cheersUserIDs"] as? [String] ?? [],
+                    entries: record["reactions"] as? [String]
+                )
+                record["cheersUserIDs"] = next.cheers.isEmpty ? nil : next.cheers
+                record["cheersCount"] = next.cheers.count
+                record["reactions"] = next.entries.isEmpty ? nil : next.entries
+            }
+            apply(to: existingRecord)
+            // On a conflict, re-apply on top of the server's current state.
+            try await cloudKitManager.saveToPublicWithConflictResolution(existingRecord) { serverRecord, _ in
+                apply(to: serverRecord)
             }
         } catch {
-            AppLogger.activity.error("Failed to update cheers: \(error.localizedDescription)")
+            AppLogger.activity.error("Failed to update reaction: \(error.localizedDescription)")
         }
     }
 
@@ -488,6 +532,10 @@ class ActivityFeedService: ObservableObject {
     // MARK: - Content Reports
 
     func submitReport(activityID: String, reportedUserID: String, reporterUserID: String, reason: ContentReport.ReportReason, details: String?) async {
+        if SocialBridge.shared.isBridged(userID: reportedUserID), let id = UUID(uuidString: activityID) {
+            await SocialBridge.shared.report(activityID: id, reportedUserID: reportedUserID, reason: reason.rawValue, details: details)
+            return
+        }
         let report = ContentReport(
             reportedActivityID: activityID,
             reportedUserID: reportedUserID,

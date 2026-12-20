@@ -10,6 +10,8 @@ struct PaywallView: View {
     @State private var selectedPackage: Package?
     @State private var errorMessage: String?
     @State private var animateHero = false
+    /// The feature someone tapped to get here; shown first.
+    var highlight: ProFeature? = nil
 
     private var streakDays: Int { store.streakDays }
     private var totalDrinks: Int { store.allTimeCount }
@@ -24,6 +26,7 @@ struct PaywallView: View {
                         VStack(spacing: 16) {
                             heroSection
                             featureCarousel
+                            everythingInPro
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
@@ -37,25 +40,28 @@ struct PaywallView: View {
                     Button {
                         dismiss()
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title2)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.secondary, colorScheme == .dark ? Color(white: 0.2) : Color(.systemGray5))
+                        Image(systemName: "xmark")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
         }
         .onAppear {
-            TelemetryService.paywallViewed()
+            TelemetryService.paywallViewed(highlight: highlight?.rawValue)
             autoSelectPackage()
-            withAnimation(.easeOut(duration: 0.8).delay(0.2)) {
-                animateHero = true
-            }
+            // Animated only inside the hero (see heroSection). A withAnimation here
+            // would also animate the first layout of the whole sheet, which made the
+            // purchase button grow in from the left.
+            animateHero = true
         }
         .onChange(of: purchaseService.offerings?.current?.availablePackages.count) { _, _ in
             autoSelectPackage()
         }
     }
+
+    /// Scoped to scale and opacity only, so the sheet's first layout never animates.
+    private static let heroAnimation: Animation = .spring(duration: 0.6, bounce: 0.35).delay(0.1)
 
     private var backgroundColor: Color {
         colorScheme == .dark
@@ -79,11 +85,27 @@ struct PaywallView: View {
                         )
                     )
                     .frame(width: 200, height: 200)
-                    .scaleEffect(animateHero ? 1.0 : 0.6)
-                    .opacity(animateHero ? 1 : 0)
+                    .animation(Self.heroAnimation) {
+                        $0.scaleEffect(animateHero ? 1.0 : 0.6).opacity(animateHero ? 1 : 0)
+                    }
 
                 VStack(spacing: 6) {
-                    if streakDays > 0 {
+                    if let highlight {
+                        Image(systemName: highlight.icon)
+                            .font(.system(size: 40, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 92, height: 92)
+                            .background(
+                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                    .fill(LinearGradient(colors: highlight.gradient, startPoint: .topLeading, endPoint: .bottomTrailing))
+                            )
+                            .animation(Self.heroAnimation) { $0.scaleEffect(animateHero ? 1.0 : 0.5) }
+
+                        Text(highlight.title)
+                            .font(.system(size: 30, weight: .black, design: .rounded))
+                            .foregroundColor(.dietCokeCharcoal)
+                            .multilineTextAlignment(.center)
+                    } else if streakDays > 0 {
                         Image(systemName: "flame.fill")
                             .font(.system(size: 44))
                             .foregroundStyle(
@@ -93,7 +115,7 @@ struct PaywallView: View {
                                     endPoint: .bottom
                                 )
                             )
-                            .scaleEffect(animateHero ? 1.0 : 0.5)
+                            .animation(Self.heroAnimation) { $0.scaleEffect(animateHero ? 1.0 : 0.5) }
 
                         Text("\(streakDays)")
                             .font(.system(size: 56, weight: .black, design: .rounded))
@@ -113,7 +135,7 @@ struct PaywallView: View {
                                     endPoint: .bottomTrailing
                                 )
                             )
-                            .scaleEffect(animateHero ? 1.0 : 0.5)
+                            .animation(Self.heroAnimation) { $0.scaleEffect(animateHero ? 1.0 : 0.5) }
 
                         Text("Go Pro")
                             .font(.system(size: 36, weight: .black, design: .rounded))
@@ -134,6 +156,9 @@ struct PaywallView: View {
     }
 
     private var heroMessage: String {
+        if let highlight {
+            return highlight.subtitle
+        }
         if streakDays >= 7 {
             return "Your \(streakDays)-day streak deserves protection."
         } else if streakDays > 0 {
@@ -147,10 +172,13 @@ struct PaywallView: View {
 
     // MARK: - Feature Carousel
 
-    private let features: [(icon: String, title: String, subtitle: String, gradient: [Color])] = [
-        ("paintpalette.fill", "Premium Themes", "Midnight, Neon, Forest & Sunset.\nMake the app yours.", [.purple, .pink]),
-        ("snowflake", "Streak Freezes", "3 per month. Auto-activates\nwhen you miss a day.", [.cyan, .blue]),
-    ]
+    /// The tapped feature first, then the headline features.
+    private var features: [ProFeature] {
+        let headline: [ProFeature] = [.spending, .insights, .recaps, .allyMap, .appIcons, .widgets]
+        guard let highlight else { return headline }
+        // The hero already shows the highlighted feature.
+        return headline.filter { $0 != highlight }
+    }
 
     @State private var currentFeature = 0
 
@@ -184,6 +212,40 @@ struct PaywallView: View {
         }
     }
 
+    // MARK: - Everything in Pro
+
+    private var everythingInPro: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Everything in Pro")
+                .font(.headline)
+                .foregroundColor(.dietCokeCharcoal)
+            ForEach(ProFeature.allCases) { feature in
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: feature.icon)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(LinearGradient(colors: feature.gradient, startPoint: .topLeading, endPoint: .bottomTrailing))
+                        )
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(feature.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.dietCokeCharcoal)
+                        Text(feature.subtitle)
+                            .font(.caption)
+                            .foregroundColor(.dietCokeDarkSilver)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 12)
+    }
+
     // MARK: - Purchase Section
 
     private var purchaseSection: some View {
@@ -200,12 +262,19 @@ struct PaywallView: View {
                             isSelected: selectedPackage?.identifier == package.identifier,
                             allPackages: packages
                         ) {
-                            selectedPackage = package
+                            // Only a tap animates; the automatic pick on open must not.
+                            withAnimation(.easeInOut(duration: 0.2)) { selectedPackage = package }
                         }
                     }
                 } else {
-                    ProgressView()
-                        .padding(.vertical, 8)
+                    // Same size as the real rows, so nothing jumps when prices arrive.
+                    ForEach(0..<3, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.dietCokeCardBackground)
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.dietCokeSilver.opacity(0.5), lineWidth: 1))
+                            .frame(height: 58)
+                            .overlay { ProgressView().opacity(0.5) }
+                    }
                 }
             }
             .padding(.horizontal)
@@ -227,11 +296,9 @@ struct PaywallView: View {
                 }
             }
             .foregroundColor(.white)
-            .glassSurface(
-                in: Capsule(),
-                tint: selectedPackage != nil ? .dietCokeRed : .gray,
-                interactive: selectedPackage != nil
-            ) {
+            // Solid, not glass: prices load a moment after the sheet opens, and glass
+            // replays its "materialize" sweep when the button turns from gray to red.
+            .background(
                 Capsule()
                     .fill(
                         LinearGradient(
@@ -241,7 +308,8 @@ struct PaywallView: View {
                         )
                     )
                     .shadow(color: selectedPackage != nil ? Color.dietCokeRed.opacity(0.3) : .clear, radius: 8, y: 4)
-            }
+            )
+            .contentShape(Capsule())
             .disabled(selectedPackage == nil || purchaseService.isPurchasing)
             .padding(.horizontal)
 
@@ -251,8 +319,13 @@ struct PaywallView: View {
                     Task {
                         do {
                             try await purchaseService.restorePurchases()
+                            TelemetryService.restoreFinished(
+                                result: purchaseService.isPremium ? "restored" : "nothingFound",
+                                highlight: highlight?.rawValue
+                            )
                             if purchaseService.isPremium { dismiss() }
                         } catch {
+                            TelemetryService.restoreFinished(result: "failed", highlight: highlight?.rawValue)
                             errorMessage = "Restore failed: \(error.localizedDescription)"
                         }
                     }
@@ -309,7 +382,7 @@ struct PaywallView: View {
             return "Start with \(intro.localizedPriceString)"
         }
 
-        if streakDays > 0 {
+        if highlight == nil && streakDays > 0 {
             return "Protect My Streak"
         }
 
@@ -322,11 +395,32 @@ struct PaywallView: View {
 
     private func purchase() async {
         guard let package = selectedPackage else { return }
+        let plan = Self.planName(package)
+        let productID = package.storeProduct.productIdentifier
+        let source = highlight?.rawValue
+        TelemetryService.purchaseStarted(plan: plan, productID: productID, highlight: source)
         do {
-            try await purchaseService.purchase(package)
+            let finished = try await purchaseService.purchase(package)
+            let result = !finished ? "cancelled" : (purchaseService.isPremium ? "completed" : "pending")
+            TelemetryService.purchaseFinished(result: result, plan: plan, productID: productID, highlight: source)
             if purchaseService.isPremium { dismiss() }
         } catch {
-            errorMessage = error.localizedDescription
+            let cancelled = (error as? RevenueCat.ErrorCode) == .purchaseCancelledError
+            TelemetryService.purchaseFinished(
+                result: cancelled ? "cancelled" : "failed", plan: plan, productID: productID, highlight: source,
+                reason: cancelled ? nil : (error as NSError).domain + " " + String((error as NSError).code)
+            )
+            if !cancelled { errorMessage = error.localizedDescription }
+        }
+    }
+
+    private static func planName(_ package: Package) -> String {
+        switch package.packageType {
+        case .annual: return "annual"
+        case .monthly: return "monthly"
+        case .lifetime: return "lifetime"
+        case .weekly: return "weekly"
+        default: return "other"
         }
     }
 }

@@ -387,7 +387,7 @@ struct StickerGridCell: View {
                         Image(systemName: "lock.fill")
                             .font(.caption)
                             .foregroundColor(.white)
-                        Text("Premium")
+                        Text("Pro")
                             .font(.caption2)
                             .foregroundColor(.white.opacity(0.8))
                     }

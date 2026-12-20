@@ -371,7 +371,7 @@ private struct GlobalFeedCard: View {
 
                         if item.cheersCount > 0 {
                             HStack(spacing: 3) {
-                                Image(systemName: "hands.clap.fill")
+                                Text(item.topReactions.prefix(2).map(\.emoji).joined())
                                     .font(.system(size: 10))
                                 Text("\(item.cheersCount)")
                                     .font(.system(size: 11, weight: .semibold))

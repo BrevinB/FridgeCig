@@ -44,6 +44,10 @@ struct ActivityItem: Identifiable, Codable {
     let payload: ActivityPayload
     var cheersCount: Int
     var cheersUserIDs: [String]
+    /// "userID|reaction" for anyone who reacted with something other than 🎉. Older app
+    /// versions only know `cheersUserIDs`, so that stays the list of who reacted; an entry
+    /// here only counts while its user is still in `cheersUserIDs`.
+    var reactionEntries: [String]?
     var isPremium: Bool
     var isGlobalPhoto: Bool
     var visibility: PostVisibility
@@ -63,6 +67,7 @@ struct ActivityItem: Identifiable, Codable {
         payload: ActivityPayload,
         cheersCount: Int = 0,
         cheersUserIDs: [String] = [],
+        reactionEntries: [String]? = nil,
         isPremium: Bool = false,
         isGlobalPhoto: Bool = false,
         visibility: PostVisibility = .friends,
@@ -77,6 +82,7 @@ struct ActivityItem: Identifiable, Codable {
         self.payload = payload
         self.cheersCount = cheersCount
         self.cheersUserIDs = cheersUserIDs
+        self.reactionEntries = reactionEntries
         self.isPremium = isPremium
         self.isGlobalPhoto = isGlobalPhoto
         self.visibility = visibility
@@ -297,6 +303,7 @@ extension ActivityItem {
         self.timestamp = timestamp
         self.cheersCount = (record["cheersCount"] as? Int64).map { Int($0) } ?? 0
         self.cheersUserIDs = record["cheersUserIDs"] as? [String] ?? []
+        self.reactionEntries = record["reactions"] as? [String]
         self.isPremium = (record["isPremium"] as? Int64 ?? 0) == 1
         self.isGlobalPhoto = (record["isGlobalPhoto"] as? Int64 ?? 0) == 1
         self.visibility = PostVisibility(rawValue: record["visibility"] as? String ?? "") ?? .friends
@@ -336,6 +343,9 @@ extension ActivityItem {
         if !cheersUserIDs.isEmpty {
             record["cheersUserIDs"] = cheersUserIDs
         }
+        if let reactionEntries, !reactionEntries.isEmpty {
+            record["reactions"] = reactionEntries
+        }
         record["isPremium"] = isPremium ? 1 : 0
         record["isGlobalPhoto"] = isGlobalPhoto ? 1 : 0
         record["visibility"] = visibility.rawValue
@@ -352,5 +362,72 @@ extension ActivityItem {
            let payloadJSON = String(data: payloadData, encoding: .utf8) {
             record["payloadJSON"] = payloadJSON
         }
+    }
+}
+
+// MARK: - Reactions
+
+/// The reactions anyone can leave on a post. `cheers` is the original 👏, and what older
+/// app versions (and Android before 1.1) show for every reaction.
+enum Reaction: String, CaseIterable, Identifiable, Codable {
+    case cheers, fire, love, lol, same
+
+    var id: String { rawValue }
+
+    var emoji: String {
+        switch self {
+        case .cheers: return "👏"
+        case .fire: return "🔥"
+        case .love: return "😍"
+        case .lol: return "😂"
+        case .same: return "🥤"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .cheers: return "Cheers"
+        case .fire: return "Fire"
+        case .love: return "Love it"
+        case .lol: return "LOL"
+        case .same: return "Same"
+        }
+    }
+}
+
+extension ActivityItem {
+    /// Who reacted with what. Everyone in `cheersUserIDs` is in here; 🎉 unless they picked another.
+    var reactions: [String: Reaction] {
+        var picked: [String: Reaction] = [:]
+        for entry in reactionEntries ?? [] {
+            let parts = entry.split(separator: "|", maxSplits: 1).map(String.init)
+            if parts.count == 2, let r = Reaction(rawValue: parts[1]) { picked[parts[0]] = r }
+        }
+        var all: [String: Reaction] = [:]
+        for id in cheersUserIDs { all[id] = picked[id] ?? .cheers }
+        return all
+    }
+
+    /// Most-used first, for the little summary on a post ("🔥🎉 4").
+    var topReactions: [Reaction] {
+        let counts = Dictionary(grouping: reactions.values, by: { $0 }).mapValues(\.count)
+        return counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.rawValue < $1.key.rawValue }.map(\.key)
+    }
+
+    /// Sets (or with nil, clears) one person's reaction, keeping both fields in step.
+    static func applying(
+        _ reaction: Reaction?, by userID: String,
+        cheers: [String], entries: [String]?
+    ) -> (cheers: [String], entries: [String]) {
+        var cheers = cheers.filter { $0 != userID }
+        var entries = (entries ?? []).filter { !$0.hasPrefix(userID + "|") }
+        // Drop entries for people who un-reacted from an older app version.
+        let live = Set(cheers)
+        entries = entries.filter { e in e.split(separator: "|").first.map { live.contains(String($0)) } ?? false }
+        if let reaction {
+            cheers.append(userID)
+            if reaction != .cheers { entries.append("\(userID)|\(reaction.rawValue)") }
+        }
+        return (cheers, entries)
     }
 }

@@ -5,6 +5,8 @@ struct GlobalFeedDetailView: View {
     @EnvironmentObject var friendService: FriendConnectionService
     @EnvironmentObject var globalFeedService: GlobalFeedService
     @EnvironmentObject var identityService: IdentityService
+    @EnvironmentObject var store: DrinkStore
+    @EnvironmentObject var purchaseService: PurchaseService
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
 
@@ -18,6 +20,15 @@ struct GlobalFeedDetailView: View {
     @State private var isLoadingProfile = false
     @State private var navigationPath = NavigationPath()
     @State private var userProfile: UserProfile?
+    @State private var showingShare = false
+
+    private var isMine: Bool { item.userID == activityService.myUserID }
+
+    /// The drink this photo was posted from, if it's still in your history.
+    private var myEntry: DrinkEntry? {
+        guard isMine, let id = item.payload.drinkEntryID else { return nil }
+        return store.entries.first { $0.id.uuidString == id }
+    }
 
     private var hasCheered: Bool {
         activityService.hasUserCheered(item)
@@ -27,17 +38,6 @@ struct GlobalFeedDetailView: View {
         colorScheme == .dark
             ? Color(red: 0.08, green: 0.08, blue: 0.10)
             : Color(red: 0.96, green: 0.96, blue: 0.97)
-    }
-
-    private var cheersButtonBackground: Color {
-        if hasCheered {
-            return Color.dietCokeRed.opacity(0.12)
-        }
-        return colorScheme == .dark ? Color(white: 0.15) : Color(.systemGray6)
-    }
-
-    private var toolbarIconSecondary: Color {
-        colorScheme == .dark ? Color(white: 0.18) : Color(.systemGray5)
     }
 
     private var noteBackground: Color {
@@ -60,14 +60,26 @@ struct GlobalFeedDetailView: View {
                     Button {
                         dismiss()
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(Color.dietCokeDarkSilver, toolbarIconSecondary)
+                        // Plain glyph: the iOS 26 toolbar already draws the glass circle.
+                        Image(systemName: "xmark")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.dietCokeDarkSilver)
                     }
                 }
 
                 ToolbarItem(placement: .navigationBarTrailing) {
+                    if isMine {
+                        // Your own photo: share it as a card (with your invite link).
+                        Button {
+                            TelemetryService.inviteShared(source: "globalPhoto")
+                            showingShare = true
+                        } label: {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Color.dietCokeDarkSilver)
+                        }
+                        .accessibilityLabel("Share")
+                    } else {
                     Menu {
                         Button(role: .destructive) {
                             showingReportSheet = true
@@ -81,11 +93,27 @@ struct GlobalFeedDetailView: View {
                             Label("Block User", systemImage: "hand.raised")
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle.fill")
-                            .font(.system(size: 22))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(Color.dietCokeDarkSilver, toolbarIconSecondary)
+                        // Plain glyph: the iOS 26 toolbar already draws the glass circle.
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.dietCokeDarkSilver)
                     }
+                    }
+                }
+            }
+            .sheet(isPresented: $showingShare) {
+                if let entry = myEntry {
+                    SharePreviewSheet(
+                        content: entry,
+                        isPresented: $showingShare,
+                        isPremium: purchaseService.isPremium,
+                        // The posted photo, in case the local copy is gone.
+                        availablePhotos: entry.sharePhoto == nil ? [photo].compactMap { $0 } : []
+                    )
+                } else {
+                    // Drink deleted from history: share the photo itself with the invite link.
+                    ShareSheet(items: ([photo].compactMap { $0 } as [Any]) + [ShareCardService.shareCaption(for: nil)])
+                        .presentationDetents([.medium, .large])
                 }
             }
             .sheet(isPresented: $showingReportSheet) {
@@ -192,7 +220,7 @@ struct GlobalFeedDetailView: View {
             .buttonStyle(.plain)
 
             Spacer()
-            cheersButton
+            ReactionButton(activity: item, large: true)
         }
     }
 
@@ -274,34 +302,6 @@ struct GlobalFeedDetailView: View {
         .clipShape(Capsule())
     }
 
-    private var cheersButton: some View {
-        Button {
-            HapticManager.cheerSent()
-            Task {
-                await activityService.toggleCheers(for: item)
-            }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: hasCheered ? "hands.clap.fill" : "hands.clap")
-                    .font(.system(size: 18))
-                    .symbolEffect(.bounce, value: showCheersAnimation)
-                if item.cheersCount > 0 {
-                    Text("\(item.cheersCount)")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                }
-            }
-            .foregroundColor(hasCheered ? .dietCokeRed : .dietCokeDarkSilver)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(
-                Capsule()
-                    .fill(cheersButtonBackground)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
     @ViewBuilder
     private var drinkDetailsView: some View {
         let hasDetails = item.payload.drinkRating != nil
@@ -311,6 +311,8 @@ struct GlobalFeedDetailView: View {
             || (item.payload.drinkBrand != nil && item.payload.drinkBrand != .dietCoke)
 
         if hasDetails {
+            // Scrolls sideways on narrow phones instead of squeezing pills into 3 lines.
+            ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 // Rating
                 if let rating = item.payload.drinkRating {
@@ -404,8 +406,10 @@ struct GlobalFeedDetailView: View {
                         )
                 }
 
-                Spacer()
             }
+            .lineLimit(1)
+            }
+            .scrollClipDisabled()
         }
     }
 

@@ -15,6 +15,9 @@ struct WrappedStoryView: View {
     @State private var pressStart: Date?
     @State private var shareImage: UIImage?
     @State private var reportedCompletion = false
+    @State private var cardStyle: RecapCardStyle = .midnight
+    @State private var showingPaywall = false
+    @EnvironmentObject private var purchaseService: PurchaseService
 
     private let slideDuration: Double = 6.5
     private static let tickInterval: Double = 1.0 / 30
@@ -125,7 +128,7 @@ struct WrappedStoryView: View {
             GeometryReader { geo in
                 let scale = min(geo.size.width / WrappedShareCard.size.width,
                                 geo.size.height / WrappedShareCard.size.height)
-                WrappedShareCard(wrapped: wrapped)
+                WrappedShareCard(wrapped: wrapped, style: cardStyle)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.12)))
                     .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
@@ -133,6 +136,18 @@ struct WrappedStoryView: View {
                     .frame(width: geo.size.width, height: geo.size.height)
             }
             .wrappedReveal(0)
+
+            RecapStylePicker(style: $cardStyle, isPremium: purchaseService.isPremium) {
+                showingPaywall = true
+            }
+            .padding(.horizontal, 24)
+            .wrappedReveal(1)
+            .onChange(of: cardStyle) { _, style in
+                shareImage = WrappedShareCard.render(wrapped, style: style)
+            }
+            .sheet(isPresented: $showingPaywall) {
+                PaywallView(highlight: .recaps)
+            }
 
             HStack(spacing: 12) {
                 Button {

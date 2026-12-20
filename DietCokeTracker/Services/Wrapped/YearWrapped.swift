@@ -82,6 +82,9 @@ struct YearWrapped: Equatable {
     let badgesEarned: [Badge]
 
     let persona: WrappedPersona
+
+    /// Set for a month recap ("November 2026"); nil for the yearly Wrapped.
+    var periodTitle: String? = nil
 }
 
 // MARK: - Derived values
@@ -166,7 +169,12 @@ extension YearWrapped: Identifiable {
         return top.brand.rawValue + "s"
     }
 
-    var periodLabel: String { isComplete ? "in \(year)" : "so far in \(year)" }
+    var periodLabel: String {
+        if let periodTitle { return isComplete ? "in \(periodTitle)" : "so far in \(periodTitle)" }
+        return isComplete ? "in \(year)" : "so far in \(year)"
+    }
+
+    var isMonthRecap: Bool { periodTitle != nil }
 }
 
 // MARK: - Persona
@@ -228,14 +236,7 @@ enum WrappedPersona: String, CaseIterable, Equatable {
 // MARK: - Calculator
 
 enum WrappedCalculator {
-    /// Caffeine per fluid ounce: Diet Coke 46mg / 12oz, Coke Zero 34mg / 12oz.
-    static func caffeinePerOunce(_ brand: BeverageBrand) -> Double {
-        switch brand {
-        case .dietCoke: return 46.0 / 12.0
-        case .cokeZero: return 34.0 / 12.0
-        case .dietCokeCaffeineFree, .cokeZeroCaffeineFree: return 0
-        }
-    }
+    static func caffeinePerOunce(_ brand: BeverageBrand) -> Double { brand.caffeinePerOunce }
 
     /// - Parameters:
     ///   - entries: all entries; anything outside `year` is ignored.
@@ -250,10 +251,13 @@ enum WrappedCalculator {
         frozenDates: Set<String> = [],
         imported: [ImportedDrinkTotal] = [],
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        period: DateInterval? = nil,
+        periodTitle: String? = nil
     ) -> YearWrapped {
-        let yearStart = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? now
-        let nextYearStart = calendar.date(byAdding: .year, value: 1, to: yearStart) ?? now
+        // `period` narrows it to any range (a month recap); default is the whole year.
+        let yearStart = period?.start ?? calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? now
+        let nextYearStart = period?.end ?? calendar.date(byAdding: .year, value: 1, to: yearStart) ?? now
         let isComplete = now >= nextYearStart
         let periodEnd = min(now, nextYearStart)
 
@@ -381,7 +385,32 @@ enum WrappedCalculator {
             transcendentCount: ratings.filter { $0 == .transcendent }.count,
             photoCount: yearEntries.filter(\.hasPhoto).count,
             badgesEarned: yearBadges,
-            persona: persona
+            persona: persona,
+            periodTitle: periodTitle
+        )
+    }
+
+    /// A recap of one calendar month, using the same numbers as Wrapped.
+    static func makeMonth(
+        containing date: Date,
+        entries: [DrinkEntry],
+        badges: [Badge] = [],
+        stateCanDates: [String: Date] = [:],
+        frozenDates: Set<String> = [],
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> YearWrapped? {
+        guard let interval = calendar.dateInterval(of: .month, for: date) else { return nil }
+        return make(
+            year: calendar.component(.year, from: date),
+            entries: entries,
+            badges: badges,
+            stateCanDates: stateCanDates,
+            frozenDates: frozenDates,
+            now: now,
+            calendar: calendar,
+            period: interval,
+            periodTitle: date.formatted(.dateTime.month(.wide).year())
         )
     }
 
@@ -449,7 +478,7 @@ enum WrappedCalculator {
         }
 
         let fountainShare = Double(types
-            .filter { [.fountain, .mcdonalds, .chickfila].contains($0.type.category) }
+            .filter { [.fountain, .mcdonalds, .chickfila, .sonic, .sevenEleven].contains($0.type.category) }
             .reduce(0) { $0 + $1.count }) / t
         let topShare = Double(types.first?.count ?? 0) / t
 

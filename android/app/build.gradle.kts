@@ -33,10 +33,14 @@ android {
         applicationId = "co.brevinb.fridgecig"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "REVENUECAT_API_KEY", "\"$revenueCatApiKey\"")
+        // Leave unset for the live backend. For local testing:
+        // ./gradlew assembleDebug -PsupabaseUrl=http://10.0.2.2:54321 -PsupabaseKey=<local publishable key>
+        buildConfigField("String", "SUPABASE_URL_OVERRIDE", "\"${project.findProperty("supabaseUrl") ?: ""}\"")
+        buildConfigField("String", "SUPABASE_KEY_OVERRIDE", "\"${project.findProperty("supabaseKey") ?: ""}\"")
     }
 
     signingConfigs {
@@ -97,6 +101,11 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons)
+    implementation(platform(libs.supabase.bom))
+    implementation(libs.supabase.auth)
+    implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.functions)
+    implementation(libs.ktor.client.okhttp)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.androidx.room.runtime)

@@ -22,7 +22,30 @@ class PurchaseService: NSObject, ObservableObject {
         super.init()
         // Load cached status immediately
         isPremium = SubscriptionStatusManager.isPremium()
+        #if DEBUG
+        if Self.simulatesPro { isPremium = true }
+        #endif
     }
+
+    #if DEBUG
+    /// Debug builds only: Settings → Debug → Simulate Pro, or `-simulatePremium YES` at launch.
+    static let simulateProKey = "simulatePremium"
+    static var simulatesPro: Bool { UserDefaults.standard.bool(forKey: simulateProKey) }
+
+    func setSimulatedPro(_ on: Bool) async {
+        UserDefaults.standard.set(on, forKey: Self.simulateProKey)
+        if on {
+            isPremium = true
+            SubscriptionStatusManager.setIsPremium(true)
+            WatchConnectivityManager.shared.sendSubscriptionStatus(true)
+        } else {
+            // Back to whatever RevenueCat says; assume free until it answers.
+            isPremium = false
+            SubscriptionStatusManager.setIsPremium(false)
+            await checkSubscriptionStatus()
+        }
+    }
+    #endif
 
     func configure(apiKey: String) {
         Purchases.logLevel = .debug
@@ -50,12 +73,15 @@ class PurchaseService: NSObject, ObservableObject {
         }
     }
 
-    func purchase(_ package: Package) async throws {
+    /// Returns false when the person cancelled the App Store sheet.
+    @discardableResult
+    func purchase(_ package: Package) async throws -> Bool {
         isPurchasing = true
         defer { isPurchasing = false }
 
         let result = try await Purchases.shared.purchase(package: package)
         updatePremiumStatus(from: result.customerInfo)
+        return !result.userCancelled
     }
 
     func restorePurchases() async throws {
@@ -110,6 +136,9 @@ class PurchaseService: NSObject, ObservableObject {
         isPremium: \(isActive)
         """
 
+        #if DEBUG
+        if Self.simulatesPro { isActive = true }
+        #endif
         AppLogger.purchases.debug("Final isPremium: \(isActive)")
         isPremium = isActive
         SubscriptionStatusManager.setIsPremium(isActive)

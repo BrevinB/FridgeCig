@@ -57,6 +57,12 @@ class FriendConnectionService: ObservableObject {
     private let freshnessWindow: TimeInterval = 30
 
     func loadFriends(forUserID userID: String, force: Bool = false) async {
+        // Unstructured, so a pull-to-refresh that SwiftUI cancels mid-way (it does
+        // when the view updates) can't cancel the CloudKit and Supabase requests.
+        await Task { await performLoad(forUserID: userID, force: force) }.value
+    }
+
+    private func performLoad(forUserID userID: String, force: Bool) async {
         // Freshness gate
         if !force, let lastID = lastLoadUserID, lastID == userID,
            let lastDate = lastLoadDate,
@@ -126,8 +132,9 @@ class FriendConnectionService: ObservableObject {
             let loadedFriends = await loadedFriendsTask
             let pendingRecords = try await pendingRecordsTask
             let sentRecords = try await sentRecordsTask
+            let bridged = await loadBridged(userID: userID)
 
-            friends = loadedFriends.sorted { $0.displayName < $1.displayName }
+            friends = Self.merge(loadedFriends, bridged.friends)
 
             // Pending requests (requests TO this user)
             AppLogger.friends.debug("Fetched \(pendingRecords.count) pending requests (to this user)")
@@ -158,22 +165,67 @@ class FriendConnectionService: ObservableObject {
                 }
                 return nil
             }
+            pendingRequests += bridged.incoming
+            sentRequests += bridged.sent
 
             AppLogger.friends.info("Load complete - Friends: \(self.friends.count), Pending: \(self.pendingRequests.count), Sent: \(self.sentRequests.count)")
 
             lastLoadDate = Date()
             lastLoadUserID = userID
+            self.error = nil
         } catch {
             AppLogger.friends.error("Loading friends failed: \(error.localizedDescription)")
-            self.error = .fetchFailed(error)
+            // A cancelled request isn't a failure worth showing; the next load will run.
+            let cancelled = error is CancellationError || (error as? CKError)?.code == .operationCancelled
+            if !cancelled { self.error = .fetchFailed(error) }
+            // iCloud trouble shouldn't hide friends on Android.
+            let bridged = await loadBridged(userID: userID)
+            friends = Self.merge(friends.filter { !bridge.isBridged(userID: $0.userIDString) }, bridged.friends)
+            pendingRequests = pendingRequests.filter { !bridge.isBridged(connection: $0) } + bridged.incoming
+            sentRequests = sentRequests.filter { !bridge.isBridged(connection: $0) } + bridged.sent
         }
     }
+
+    // MARK: - Android friends (Supabase bridge)
+
+    private var bridge: SocialBridge { .shared }
+
+    private func loadBridged(userID: String) async -> SocialBridge.Snapshot {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "screenshotDemo") { return .init() }
+        #endif
+        bridge.legacyUserID = userID
+        return await bridge.load()
+    }
+
+    /// CloudKit friends plus Android friends, without doubles.
+    private static func merge(_ cloudKit: [UserProfile], _ bridged: [UserProfile]) -> [UserProfile] {
+        let codes = Set(cloudKit.map(\.friendCode))
+        return (cloudKit + bridged.filter { !codes.contains($0.friendCode) })
+            .sorted { $0.displayName < $1.displayName }
+    }
+
+    /// True for someone on Android (their friendship lives in Supabase).
+    func isOnAndroid(_ userID: String) -> Bool { bridge.isBridged(userID: userID) }
 
     // MARK: - Friend Code Lookup
 
     func lookupUserByFriendCode(_ code: String) async throws -> UserProfile? {
         AppLogger.friends.debug("Looking up user by friend code: \(code)")
-        guard let record = try await cloudKitManager.fetchUserProfile(byFriendCode: code) else {
+        let record: CKRecord?
+        do {
+            record = try await cloudKitManager.fetchUserProfile(byFriendCode: code)
+        } catch {
+            // No iCloud: the code may still belong to someone on Android.
+            if let android = await bridge.lookup(friendCode: code) { return android }
+            throw error
+        }
+        guard let record else {
+            // Not on iPhone; try Android.
+            if let android = await bridge.lookup(friendCode: code) {
+                AppLogger.friends.info("Found Android user: \(android.displayName)")
+                return android
+            }
             AppLogger.friends.debug("No user found for friend code: \(code)")
             return nil
         }
@@ -196,6 +248,8 @@ class FriendConnectionService: ObservableObject {
             return fakeProfile
         }
         #endif
+
+        if let android = bridge.profiles[userID] { return android }
 
         guard let record = try await cloudKitManager.fetchUserProfile(byUserID: userID) else {
             AppLogger.friends.debug("No profile found for userID: \(userID)")
@@ -250,6 +304,13 @@ class FriendConnectionService: ObservableObject {
             return
         }
 
+        if bridge.isBridged(userID: targetProfile.userIDString) {
+            try await bridge.sendRequest(to: targetProfile)
+            TelemetryService.friendRequestSent()
+            await loadFriends(forUserID: currentUserID, force: true)
+            return
+        }
+
         // Create new friend request
         let connection = FriendConnection(
             requesterID: currentUserID,
@@ -271,6 +332,14 @@ class FriendConnectionService: ObservableObject {
     func acceptRequest(_ connection: FriendConnection, currentUserID: String) async throws {
         AppLogger.friends.debug("acceptRequest for connection.id: \(connection.id)")
         AppLogger.friends.debug("connectionRecordIDs keys: \(self.connectionRecordIDs.keys)")
+
+        if bridge.isBridged(connection: connection) {
+            try await bridge.accept(connection)
+            pendingRequests.removeAll { $0.id == connection.id }
+            TelemetryService.friendRequestAccepted()
+            await loadFriends(forUserID: currentUserID, force: true)
+            return
+        }
 
         var updated = connection
         updated.status = .accepted
@@ -301,7 +370,12 @@ class FriendConnectionService: ObservableObject {
 
     func declineRequest(_ connection: FriendConnection) async throws {
         AppLogger.friends.debug("declineRequest for connection.id: \(connection.id)")
-        AppLogger.friends.debug("connectionRecordIDs keys: \(self.connectionRecordIDs.keys)")
+        if bridge.isBridged(connection: connection) {
+            try await bridge.remove(connectionID: connection.id)
+            pendingRequests.removeAll { $0.id == connection.id }
+            sentRequests.removeAll { $0.id == connection.id }
+            return
+        }
 
         guard let recordID = connectionRecordIDs[connection.id] else {
             AppLogger.friends.error("No recordID found for connection.id: \(connection.id)")
@@ -317,6 +391,12 @@ class FriendConnectionService: ObservableObject {
 
     func removeFriend(_ profile: UserProfile, currentUserID: String) async throws {
         AppLogger.friends.debug("Removing friend: \(profile.displayName) (userID: \(profile.userIDString))")
+
+        if friendConnectionRecordIDs[profile.userIDString] == nil, bridge.isBridged(userID: profile.userIDString) {
+            try await bridge.removeFriend(userID: profile.userIDString)
+            friends.removeAll { $0.id == profile.id }
+            return
+        }
 
         // Find the connection record ID using the friend's userID
         guard let recordID = friendConnectionRecordIDs[profile.userIDString] else {
@@ -340,6 +420,12 @@ class FriendConnectionService: ObservableObject {
 
     func blockUser(blockerID: String, targetID: String) async throws {
         AppLogger.friends.debug("Blocking user: \(targetID)")
+        if bridge.isBridged(userID: targetID) {
+            try await bridge.block(userID: targetID)
+            friends.removeAll { $0.userIDString == targetID }
+            pendingRequests.removeAll { $0.requesterID == targetID }
+            return
+        }
 
         let connection = FriendConnection(
             requesterID: blockerID,
@@ -360,6 +446,10 @@ class FriendConnectionService: ObservableObject {
 
     func unblockUser(blockerID: String, targetID: String) async throws {
         AppLogger.friends.debug("Unblocking user: \(targetID)")
+        if bridge.blockedUserIDs.contains(targetID) {
+            try await bridge.unblock(userID: targetID)
+            return
+        }
 
         // Find the block record
         let predicate = NSPredicate(format: "requesterID == %@ AND targetID == %@ AND status == %@", blockerID, targetID, "blocked")
@@ -376,9 +466,9 @@ class FriendConnectionService: ObservableObject {
         do {
             let records = try await cloudKitManager.fetchFromPublic(recordType: FriendConnection.recordType, predicate: predicate)
             let blockedIDs = records.compactMap { $0["targetID"] as? String }
-            return Set(blockedIDs)
+            return Set(blockedIDs).union(bridge.blockedUserIDs)
         } catch let error as CKError where error.code == .unknownItem {
-            return []
+            return bridge.blockedUserIDs
         }
     }
 
@@ -398,9 +488,9 @@ class FriendConnectionService: ObservableObject {
                 }
                 blockedUsers.append(BlockedUser(userID: targetID, displayName: displayName, recordID: record.recordID))
             }
-            return blockedUsers
+            return blockedUsers + bridge.blockedUsers
         } catch let error as CKError where error.code == .unknownItem {
-            return []
+            return bridge.blockedUsers
         }
     }
 
@@ -428,8 +518,21 @@ class FriendConnectionService: ObservableObject {
             )
         }
 
-        let profiles = records.compactMap { UserProfile(from: $0) }
-        let sorted = profiles.sorted { category.value(from: $0) > category.value(from: $1) }
+        var profiles = records.compactMap { UserProfile(from: $0) }
+        switch scope {
+        case .friends:
+            // Android friends aren't in CloudKit; their numbers come from Supabase.
+            profiles += friends.filter { bridge.isBridged(userID: $0.userIDString) }
+        case .global:
+            #if DEBUG
+            let demo = UserDefaults.standard.bool(forKey: "screenshotDemo")
+            #else
+            let demo = false
+            #endif
+            if !demo { profiles += await bridge.globalLeaderboard(sortKey: category.sortKey) }
+        }
+        var sorted = profiles.sorted { category.value(from: $0) > category.value(from: $1) }
+        if scope == .global { sorted = Array(sorted.prefix(100)) }
 
         return sorted.enumerated().map { index, profile in
             LeaderboardEntry(
@@ -560,6 +663,8 @@ class FriendConnectionService: ObservableObject {
     func clearAllData() {
         friends = []
         pendingRequests = []
+        bridge.clear()
+        InboxService.shared.clear()
         #if DEBUG
         fakeRequesterProfiles = [:]
         isUsingFakeData = false

@@ -21,7 +21,15 @@ enum class DrinkType(val raw: String, val ounces: Double, val shortName: String)
     FOUNTAIN_LARGE("Fountain Large", 30.0, "Ftn L"),
     GLASS_BOTTLE("Glass Bottle", 12.0, "Glass Btl"),
     GLASS_WITH_ICE("Glass with Ice", 12.0, "Glass"),
-    CAFE_FREESTYLE("Freestyle Machine", 20.0, "Freestyle");
+    CAFE_FREESTYLE("Freestyle Machine", 20.0, "Freestyle"),
+    // Chain cup sizes; can vary a little by store.
+    SEVEN_ELEVEN_BIG_GULP("7-Eleven Big Gulp", 30.0, "Big Gulp"),
+    SEVEN_ELEVEN_SUPER_BIG_GULP("7-Eleven Super Big Gulp", 44.0, "Super Gulp"),
+    SEVEN_ELEVEN_DOUBLE_GULP("7-Eleven Double Gulp", 50.0, "Dbl Gulp"),
+    SONIC_SMALL("Sonic Small", 14.0, "Sonic S"),
+    SONIC_MEDIUM("Sonic Medium", 20.0, "Sonic M"),
+    SONIC_LARGE("Sonic Large", 32.0, "Sonic L"),
+    SONIC_ROUTE_44("Sonic Route 44", 44.0, "Rt 44");
 
     val displayName: String get() = raw
 
@@ -32,6 +40,8 @@ enum class DrinkType(val raw: String, val ounces: Double, val shortName: String)
             MCDONALDS_SMALL, MCDONALDS_MEDIUM, MCDONALDS_LARGE -> DrinkCategory.MCDONALDS
             CHICKFILA_SMALL, CHICKFILA_MEDIUM, CHICKFILA_LARGE -> DrinkCategory.CHICKFILA
             FOUNTAIN_SMALL, FOUNTAIN_MEDIUM, FOUNTAIN_LARGE, CAFE_FREESTYLE, GLASS_WITH_ICE -> DrinkCategory.FOUNTAIN
+            SEVEN_ELEVEN_BIG_GULP, SEVEN_ELEVEN_SUPER_BIG_GULP, SEVEN_ELEVEN_DOUBLE_GULP -> DrinkCategory.SEVEN_ELEVEN
+            SONIC_SMALL, SONIC_MEDIUM, SONIC_LARGE, SONIC_ROUTE_44 -> DrinkCategory.SONIC
         }
 
     companion object {
@@ -44,6 +54,8 @@ enum class DrinkCategory(val raw: String) {
     BOTTLES("Bottles"),
     MCDONALDS("McDonald's"),
     CHICKFILA("Chick-fil-A"),
+    SEVEN_ELEVEN("7-Eleven"),
+    SONIC("Sonic"),
     FOUNTAIN("Fountain");
 
     val types: List<DrinkType> get() = DrinkType.entries.filter { it.category == this }

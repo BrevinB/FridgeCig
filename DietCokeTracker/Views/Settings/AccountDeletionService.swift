@@ -18,6 +18,8 @@ struct AccountDeletionService {
         try await deleteAllProfilePhotos(userID: userID)
         try await deleteAllContentReports(userID: userID)
         try await deletePrivateCloudData()
+        // Profile mirror, Android friendships, mirrored posts and guide reports.
+        try await SupabaseService.shared.deleteMyData()
         ProfilePhotoCache.shared.clearAll()
         clearLocal()
     }

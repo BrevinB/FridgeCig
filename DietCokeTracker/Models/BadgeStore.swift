@@ -336,7 +336,8 @@ class BadgeStore: ObservableObject {
         }
 
         let largeFountains = entries.filter {
-            $0.type == .fountainLarge || $0.type == .mcdonaldsLarge || $0.type == .chickfilaLarge
+            [.fountainLarge, .mcdonaldsLarge, .chickfilaLarge, .sonicLarge, .sonicRoute44,
+             .sevenElevenBigGulp, .sevenElevenSuperBigGulp, .sevenElevenDoubleGulp].contains($0.type)
         }
         if largeFountains.count >= 5 {
             unlock("big_gulp_energy")

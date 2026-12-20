@@ -155,8 +155,17 @@ class ShareCardService: ObservableObject {
 
     /// Caption attached to every share so the post carries a tappable download
     /// link — turning each shared card into an acquisition channel.
+    /// Set from the signed-in identity, so share captions carry your invite link (your
+    /// friend code plus App Store and Android buttons) instead of a bare App Store link.
+    static var inviteIdentity: (code: String, name: String)?
+
     static func shareCaption(for content: (any ShareableContent)?) -> String {
-        let download = "Track yours: \(Constants.AppLinks.shareDownloadURL)"
+        let download: String
+        if let me = inviteIdentity {
+            download = "Add me on FridgeCig (code \(me.code)): \(DeepLinkHandler.inviteURL(code: me.code, displayName: me.name))"
+        } else {
+            download = "Track yours: \(Constants.AppLinks.shareDownloadURL)"
+        }
         let headline: String
         if let content {
             switch content.contentType {

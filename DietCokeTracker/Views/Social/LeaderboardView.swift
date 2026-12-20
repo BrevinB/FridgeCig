@@ -171,15 +171,8 @@ struct LeaderboardPodiumCard: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ZStack {
-            // Background with metallic gradient
-            RoundedRectangle(cornerRadius: 20)
-                .fill(colorScheme == .dark ? Color.dietCokeDarkMetallicGradient : Color.dietCokeMetallicGradient)
-
-            // Ambient bubbles
-            AmbientBubblesBackground(bubbleCount: 6)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
-
+        // Sized by its content (not a fixed height), so larger text sizes and small
+        // phones don't spill out over the chips above or your row below.
             VStack(spacing: 16) {
                 // Title
                 HStack(spacing: 8) {
@@ -216,8 +209,15 @@ struct LeaderboardPodiumCard: View {
                 }
             }
             .padding(20)
+        .frame(maxWidth: .infinity)
+        .background {
+            ZStack {
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(colorScheme == .dark ? Color.dietCokeDarkMetallicGradient : Color.dietCokeMetallicGradient)
+                AmbientBubblesBackground(bubbleCount: 6)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+            }
         }
-        .frame(height: 220)
         .shadow(
             color: Color.black.opacity(colorScheme == .dark ? 0.3 : 0.08),
             radius: 10,
@@ -290,6 +290,7 @@ private struct PodiumEntry: View {
                 .fontWeight(.medium)
                 .foregroundColor(.dietCokeCharcoal)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
 
             // Value
             Text(entry.formattedValue)

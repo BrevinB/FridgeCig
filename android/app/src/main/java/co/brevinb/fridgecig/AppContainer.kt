@@ -5,6 +5,12 @@ import co.brevinb.fridgecig.data.DrinkDatabase
 import co.brevinb.fridgecig.data.DrinkRepository
 import co.brevinb.fridgecig.data.PhotoStorage
 import co.brevinb.fridgecig.data.SettingsRepository
+import co.brevinb.fridgecig.logic.DrinkStats
+import co.brevinb.fridgecig.logic.Streaks
+import co.brevinb.fridgecig.social.SocialService
+import co.brevinb.fridgecig.social.SocialStats
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import co.brevinb.fridgecig.notifications.StreakReminders
 import co.brevinb.fridgecig.purchases.PurchaseService
 import co.brevinb.fridgecig.widget.TodayWidget
@@ -22,6 +28,7 @@ class AppContainer(context: Context) {
     val photos = PhotoStorage(appContext)
     val reminders = StreakReminders(appContext)
     val purchases = PurchaseService(appContext)
+    val social = SocialService(appContext, scope)
 
     val drinks: DrinkRepository = DrinkRepository(
         dao = database.drinkEntryDao(),
@@ -30,6 +37,31 @@ class AppContainer(context: Context) {
         onEntriesChanged = {
             TodayWidget.refresh(appContext)
             reminders.reschedule(drinks.snapshot(), settings.current())
+            val stats = socialStats()
+            social.scheduleMirror(stats)
+            social.postStreakIfMilestone(stats.streak)
         },
     )
+
+    init {
+        scope.launch { drinks.badgeUnlocks.collect { social.postBadge(it) } }
+        scope.launch { social.friends.collect { if (it.isNotEmpty()) drinks.checkFriendBadges(it.size) } }
+    }
+
+    /** Leaderboard numbers for the Supabase profile. */
+    suspend fun socialStats(): SocialStats {
+        val entries = drinks.snapshot()
+        val s = settings.current()
+        val stats = DrinkStats.from(entries)
+        return SocialStats(
+            streak = Streaks.streakDays(entries, s.usedFreezeDates),
+            weekCount = stats.weekCount,
+            weekOunces = stats.weekOunces,
+            monthCount = stats.monthCount,
+            monthOunces = stats.monthOunces,
+            allTimeCount = stats.allTimeCount,
+            allTimeOunces = stats.allTimeOunces,
+            badgeIds = settings.unlockedBadges.first().keys.sorted(),
+        )
+    }
 }

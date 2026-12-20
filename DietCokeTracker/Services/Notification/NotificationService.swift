@@ -493,7 +493,9 @@ class NotificationService: ObservableObject {
         if preferences.cheersReceivedEnabled {
             let predicate = NSPredicate(format: "userID == %@", userID)
             let notificationInfo = CKSubscription.NotificationInfo()
-            notificationInfo.alertLocalizationKey = "Someone cheered your activity"
+            notificationInfo.alertLocalizationKey = "Someone reacted to your post"
+            // Tapping it opens Social's notifications, which say who and with what.
+            notificationInfo.category = "CHEERS"
             notificationInfo.soundName = "default"
             notificationInfo.shouldBadge = true
 
@@ -619,8 +621,8 @@ class NotificationService: ObservableObject {
 
     private func handleCheersNotification(_ notification: CKQueryNotification) async {
         await showLocalNotification(
-            title: "New Cheers!",
-            body: "Someone cheered your activity!",
+            title: "New reaction!",
+            body: "Someone reacted to your post. Tap to see who.",
             categoryIdentifier: "CHEERS"
         )
     }
@@ -686,8 +688,8 @@ class NotificationService: ObservableObject {
 
     func testCheersNotification() async {
         await showLocalNotification(
-            title: "New Cheers!",
-            body: "Someone cheered your activity!",
+            title: "New reaction!",
+            body: "Someone reacted to your post. Tap to see who.",
             categoryIdentifier: "CHEERS"
         )
     }

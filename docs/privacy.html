@@ -59,119 +59,147 @@
     <div class="container">
         <a href="index.html" class="back">&larr; Back</a>
         <h1>Privacy Policy</h1>
-        <p class="effective">Effective date: October 21, 2026</p>
+        <p class="effective">Effective date: December 16, 2026</p>
 
-        <p>FridgeCig ("we," "our," or "the app") is operated by Brevin B. This Privacy Policy explains what data FridgeCig collects, how it is used, and your choices regarding that data.</p>
+        <p>FridgeCig ("we," "our," or "the app") is operated by Brevin B. This Privacy Policy explains what data FridgeCig collects on iPhone, Apple Watch and Android, how it is used, and your choices regarding that data.</p>
 
         <h2>1. Information We Collect</h2>
 
-        <p><strong>Account Data</strong></p>
+        <p><strong>Profile Data</strong></p>
         <ul>
-            <li>Display name and username you choose during setup</li>
+            <li>Display name, optional username, and optional profile emoji or photo you choose</li>
             <li>An auto-generated friend code used to connect with other users</li>
+            <li>There is no sign-up: the app creates an anonymous account ID for social features. We never ask for your email, phone number or password</li>
         </ul>
 
         <p><strong>Drink Log Data</strong></p>
         <ul>
-            <li>Drink type, brand, timestamp, volume, notes, and ratings you record</li>
+            <li>Drink type, brand, size, timestamp, notes and ratings you record</li>
+            <li>Optionally, what you paid and the name of the place you got it from</li>
         </ul>
 
         <p><strong>Photos</strong></p>
         <ul>
             <li>Optional drink photos you attach to log entries</li>
-            <li>Photos are stored locally on your device and, if you choose, shared to the social activity feed</li>
-            <li>All image processing (label recognition via Apple Vision) happens entirely on your device — no images are sent to any cloud service for analysis</li>
+            <li>Photos are stored on your device and, if you choose, shared to the social activity feed</li>
+            <li>All image processing (label recognition and safety screening) happens on your device. No images are sent to a cloud service for analysis</li>
+        </ul>
+
+        <p><strong>Location (Restaurant Guide, iPhone)</strong></p>
+        <ul>
+            <li>If you allow location access, FridgeCig uses your location while the app is open to show nearby restaurants and whether they pour Diet Coke</li>
+            <li>To find nearby places, your current location is sent to Apple Maps and to our server. It is used only to answer that request and is not stored with your account</li>
+            <li>FridgeCig never tracks your location in the background</li>
+        </ul>
+
+        <p><strong>Restaurant Reports</strong></p>
+        <ul>
+            <li>When you report what a restaurant pours, we store the place (name, address and map location), what you reported, any note you add, and your anonymous account ID</li>
+            <li>Other users see combined results (for example, "verified by 3 people") and may see notes, but never your name</li>
         </ul>
 
         <p><strong>Health Data</strong></p>
         <ul>
-            <li>If you opt in, FridgeCig writes dietary caffeine data to Apple HealthKit</li>
-            <li>This is strictly opt-in; no health data is read or collected without your explicit permission</li>
+            <li>If you opt in on iPhone, FridgeCig writes dietary caffeine data, and optionally water (fluid ounces), to Apple HealthKit</li>
+            <li>This is strictly opt-in; no health data is collected without your explicit permission and it never leaves Apple Health</li>
         </ul>
 
         <p><strong>Contacts</strong></p>
         <ul>
-            <li>If you grant permission, FridgeCig accesses first and last names from your Contacts to suggest friends</li>
-            <li>Contact data is used only on-device for matching and is never uploaded to or stored on any server</li>
+            <li>If you grant permission on iPhone, FridgeCig reads first and last names from your Contacts to suggest friends</li>
+            <li>Contact data is used only on your device for matching and is never uploaded to or stored on any server</li>
         </ul>
 
-        <p><strong>Device &amp; Account Info</strong></p>
+        <p><strong>Usage Analytics</strong></p>
         <ul>
-            <li>Your iCloud account is used for data sync and social features</li>
-            <li>We do not perform device fingerprinting or collect device identifiers</li>
+            <li>On iPhone, we use TelemetryDeck to count anonymous app events (for example, "app opened" or "drink logged") so we can see which features are used and fix problems</li>
+            <li>TelemetryDeck uses an anonymized identifier, does not fingerprint your device, and does not receive your name, drink notes, photos or location</li>
         </ul>
 
         <h2>2. How We Use Your Data</h2>
-        <p>Your data is used to provide FridgeCig's features:</p>
+        <p>Your data is used only to provide FridgeCig's features:</p>
         <ul>
-            <li>Personal drink tracking, streaks, and statistics</li>
+            <li>Personal drink tracking, streaks, statistics and spending</li>
             <li>Badge and milestone calculations</li>
-            <li>Leaderboards and social activity feed (shared with your friends)</li>
-            <li>Weekly recap summaries</li>
-            <li>Caffeine logging to HealthKit (if enabled)</li>
+            <li>Friends, leaderboards and the social activity feed</li>
+            <li>The Restaurant Guide</li>
+            <li>Weekly and monthly recaps</li>
+            <li>Caffeine and water logging to HealthKit (if enabled)</li>
+            <li>Understanding app usage in aggregate to improve FridgeCig</li>
         </ul>
 
-        <h2>3. Third-Party Services</h2>
+        <h2>3. Where Your Data Is Stored</h2>
         <ul>
-            <li><strong>Apple CloudKit</strong> — Syncs your data across your devices and powers social features (leaderboards, activity feed). Data is stored in Apple's iCloud infrastructure under their privacy policy.</li>
-            <li><strong>Apple HealthKit</strong> — Receives caffeine data if you opt in. We never share HealthKit data with third parties or use it for advertising.</li>
-            <li><strong>RevenueCat</strong> — Manages subscription status. RevenueCat receives only the purchase information necessary to validate your subscription; no personal data beyond what Apple provides for the transaction is shared.</li>
-            <li><strong>Apple StoreKit</strong> — Handles all payment processing. Apple manages billing, receipts, and payment information directly; we never see your payment details.</li>
+            <li><strong>Your drink history</strong> stays in your own iCloud account (iPhone and Apple Watch) or on your device and in your Google account's device backup (Android). We cannot see it.</li>
+            <li><strong>Social and guide data</strong> is stored on our server, hosted by Supabase in the United States: your profile and leaderboard numbers (drink counts, ounces, streak, earned badges), friend connections, activity feed posts, cheers, content reports and restaurant reports.</li>
+            <li>While FridgeCig moves to its new server, friends and posts between iPhone users are also kept in Apple's CloudKit public database, as before.</li>
         </ul>
 
-        <h2>4. What We Do Not Do</h2>
+        <h2>4. Third-Party Services</h2>
         <ul>
-            <li>We do not use analytics SDKs or tracking frameworks</li>
+            <li><strong>Apple iCloud / CloudKit</strong>: syncs your data across your Apple devices and powers social features between iPhone users.</li>
+            <li><strong>Supabase</strong>: hosts our server for friends, leaderboards, the activity feed and the Restaurant Guide. <a href="https://supabase.com/privacy">Supabase privacy policy</a>.</li>
+            <li><strong>Apple Maps (MapKit)</strong>: finds restaurants near you for the Restaurant Guide.</li>
+            <li><strong>TelemetryDeck</strong>: privacy-focused, anonymized usage analytics (iPhone). <a href="https://telemetrydeck.com/privacy/">TelemetryDeck privacy policy</a>.</li>
+            <li><strong>RevenueCat</strong>: manages subscription status. RevenueCat receives only the purchase information needed to validate your subscription. <a href="https://www.revenuecat.com/privacy">RevenueCat privacy policy</a>.</li>
+            <li><strong>Apple App Store and Google Play</strong>: handle all payments. We never see your payment details.</li>
+            <li><strong>Apple HealthKit</strong>: receives caffeine and water data if you opt in. We never share HealthKit data or use it for advertising.</li>
+        </ul>
+
+        <h2>5. What We Do Not Do</h2>
+        <ul>
             <li>We do not display ads or use ad networks</li>
+            <li>We do not track you across other apps or websites</li>
             <li>We do not sell, rent, or share your personal data with third parties for marketing</li>
-            <li>We do not perform any cloud-based machine learning on your data</li>
+            <li>We do not collect device identifiers or fingerprint your device</li>
         </ul>
 
-        <h2>5. Social &amp; Public Data</h2>
-        <p>When you use FridgeCig's social features, certain data is shared with your friends:</p>
+        <h2>6. Social &amp; Public Data</h2>
+        <p>When you use FridgeCig's social features, your friends can see:</p>
         <ul>
-            <li>Leaderboard stats (drink counts, streaks)</li>
-            <li>Activity feed items (drink logs, badges earned, milestones)</li>
+            <li>Your display name, emoji or photo, and leaderboard stats (drink counts, streak)</li>
+            <li>Activity feed items you share (drink logs, badges earned, streak milestones)</li>
         </ul>
-        <p><strong>Global feed.</strong> When you log a drink with a photo, you choose where it goes: Global, Friends, or Only Me. Global is suggested by default for photo posts and is clearly labeled before you post. Photos you post to Global, along with your display name and the drink details, are visible to all FridgeCig users. Global photos are screened for safety on your device before they are posted, and other users can report or block content. You can turn off Global posting at any time in Sharing Settings.</p>
-        <p>You control what is shared. Badges, milestones, drink logs, and photos are each independently toggleable in your sharing preferences. You can also set your profile visibility.</p>
+        <p>If your profile is public, anyone with your friend code (or, on iPhone, your username) can find your display name to send a friend request.</p>
+        <p><strong>Global feed (iPhone).</strong> When you log a drink with a photo, you choose where it goes: Global, Friends, or Only Me. Global is suggested by default for photo posts and is clearly labeled before you post. Photos you post to Global, along with your display name and the drink details, are visible to all FridgeCig users. Global photos are screened for safety on your device before they are posted, and other users can report or block content. You can turn off Global posting at any time in Sharing Settings.</p>
+        <p>You control what is shared. Badges, milestones, drink logs and photos can each be turned off in your sharing settings.</p>
 
-        <h2>6. Data Storage &amp; Security</h2>
+        <h2>7. Data Storage &amp; Security</h2>
         <ul>
-            <li>Cloud data is stored in Apple CloudKit and protected by Apple's iCloud encryption</li>
-            <li>Photos are stored locally on your device and excluded from device backups</li>
-            <li>All image processing happens on-device using Apple's Vision framework</li>
+            <li>All data is encrypted in transit. iCloud data is protected by Apple's iCloud encryption</li>
+            <li>Our server uses row-level access rules, so other users can only read what you have shared with them</li>
+            <li>Photos are stored on your device and excluded from device backups</li>
         </ul>
 
-        <h2>7. Your Controls</h2>
-        <p>FridgeCig provides the following controls:</p>
+        <h2>8. Your Controls</h2>
         <ul>
-            <li><strong>Visibility settings</strong> — Control who can see your profile and activity</li>
-            <li><strong>Sharing preferences</strong> — Toggle what appears on the activity feed (badges, milestones, drink logs, photos)</li>
-            <li><strong>Global feed</strong> — Choose Global, Friends, or Only Me for each photo, or turn off Global posting entirely in Sharing Settings</li>
-            <li><strong>Notification preferences</strong> — Manage push notification types</li>
-            <li><strong>HealthKit</strong> — Enable or disable caffeine logging at any time via the app or iOS Settings</li>
+            <li><strong>Visibility settings</strong>: control whether your profile can be found</li>
+            <li><strong>Sharing preferences</strong>: choose what appears on the activity feed (badges, milestones, drink logs, photos)</li>
+            <li><strong>Global feed</strong>: choose Global, Friends, or Only Me for each photo, or turn off Global posting entirely</li>
+            <li><strong>Location</strong>: allow or deny location access at any time in your device settings. The rest of the app works without it</li>
+            <li><strong>Notification preferences</strong>: manage push notification types</li>
+            <li><strong>HealthKit</strong>: enable or disable caffeine logging at any time via the app or iOS Settings</li>
         </ul>
 
-        <h2>8. Data Deletion</h2>
+        <h2>9. Data Deletion</h2>
         <p>You can delete your account and all associated data from within the app's settings. This will:</p>
         <ul>
-            <li>Remove your profile, drink logs, and social data from CloudKit</li>
+            <li>Remove your drink logs from iCloud or your device</li>
+            <li>Remove your profile, friends, posts, cheers and restaurant reports from our server and from CloudKit</li>
             <li>Remove locally stored photos</li>
-            <li>Remove your data from leaderboards and activity feeds</li>
         </ul>
-        <p>Caffeine data previously written to HealthKit must be removed separately through the Apple Health app.</p>
+        <p>Caffeine data previously written to HealthKit must be removed separately through the Apple Health app. To ask us to delete anything else, email us at the address below.</p>
 
-        <h2>9. Children's Privacy</h2>
+        <h2>10. Children's Privacy</h2>
         <p>FridgeCig is not directed at children under the age of 13. We do not knowingly collect personal information from children under 13. If you believe a child under 13 has provided us with personal information, please contact us and we will promptly delete it.</p>
 
-        <h2>10. Changes to This Policy</h2>
+        <h2>11. Changes to This Policy</h2>
         <p>We may update this Privacy Policy from time to time. Changes will be posted on this page with an updated effective date. Continued use of FridgeCig after changes constitutes acceptance of the updated policy.</p>
 
-        <h2>11. Contact Us</h2>
+        <h2>12. Contact Us</h2>
         <p>If you have questions about this Privacy Policy, contact us at <a href="mailto:brevbot2@gmail.com">brevbot2@gmail.com</a>.</p>
 
-        <div class="footer">&copy; 2025 Brevin B. All rights reserved.</div>
+        <div class="footer">&copy; 2026 Brevin B. All rights reserved.</div>
     </div>
 </body>
 </html>

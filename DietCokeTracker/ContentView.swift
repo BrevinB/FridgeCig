@@ -362,17 +362,19 @@ private struct ContentViewDeepLinks: ViewModifier {
 // MARK: - More tab
 
 enum MoreDestination: Hashable {
-    case cans, history, settings
+    case cans, history, guide, settings
 }
 
 struct MoreTabView: View {
     @Binding var path: [MoreDestination]
+    @EnvironmentObject private var purchaseService: PurchaseService
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
                 row(.cans, title: "Cans", systemImage: "flag.checkered")
                 row(.history, title: "History", systemImage: "clock.fill")
+                row(.guide, title: "Restaurant Guide", systemImage: "fork.knife")
                 row(.settings, title: "Settings", systemImage: "gearshape.fill")
             }
             .navigationTitle("More")
@@ -380,16 +382,20 @@ struct MoreTabView: View {
                 switch destination {
                 case .cans: StateCansView(isPushed: true)
                 case .history: HistoryView(isPushed: true)
+                case .guide: RestaurantGuideView()
                 case .settings: SettingsView(hidesDoneButton: true)
                 }
             }
         }
     }
 
-    private func row(_ destination: MoreDestination, title: String, systemImage: String) -> some View {
+    private func row(_ destination: MoreDestination, title: String, systemImage: String, isPro: Bool = false) -> some View {
         NavigationLink(value: destination) {
             Label {
-                Text(title).fontWeight(.medium)
+                HStack {
+                    Text(title).fontWeight(.medium)
+                    if isPro && !purchaseService.isPremium { ProTag() }
+                }
             } icon: {
                 Image(systemName: systemImage).foregroundStyle(Color.dietCokeRed)
             }

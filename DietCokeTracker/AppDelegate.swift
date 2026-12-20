@@ -81,7 +81,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         case "FRIEND_ACCEPTED", "FRIEND_MILESTONE":
             NotificationCenter.default.post(name: .navigateToActivityFeed, object: nil)
         case "CHEERS":
-            NotificationCenter.default.post(name: .navigateToActivityFeed, object: nil)
+            Task { @MainActor in
+                NotificationCenter.default.post(name: .navigateToActivityFeed, object: nil)
+                DeepLinkHandler.shared.shouldShowInbox = true
+            }
         case "STREAK_REMINDER":
             NotificationCenter.default.post(name: .navigateToAddDrink, object: nil)
         case "DAILY_SUMMARY":

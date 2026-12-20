@@ -241,6 +241,19 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// Caffeine per 12 fl oz, from Coca-Cola: Diet Coke 46mg, Coke Zero 34mg.
+    var caffeinePerTwelveOunces: Double {
+        switch self {
+        case .dietCoke: return 46
+        case .cokeZero: return 34
+        case .dietCokeCaffeineFree, .cokeZeroCaffeineFree: return 0
+        }
+    }
+
+    var caffeinePerOunce: Double { caffeinePerTwelveOunces / 12 }
+
+    func caffeine(ounces: Double) -> Double { ounces * caffeinePerOunce }
+
     var isCaffeineFree: Bool {
         switch self {
         case .dietCokeCaffeineFree, .cokeZeroCaffeineFree: return true

@@ -26,11 +26,12 @@ class GlobalFeedService: ObservableObject {
     func observeCheersUpdates(from activityService: ActivityFeedService) {
         activityService.cheersUpdated
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] (activityID, newCount, newUserIDs) in
+            .sink { [weak self] (activityID, newCount, newUserIDs, entries) in
                 guard let self else { return }
                 if let index = self.items.firstIndex(where: { $0.id == activityID }) {
                     self.items[index].cheersCount = newCount
                     self.items[index].cheersUserIDs = newUserIDs
+                    self.items[index].reactionEntries = entries
                 }
             }
             .store(in: &cancellables)

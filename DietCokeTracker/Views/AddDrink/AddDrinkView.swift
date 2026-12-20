@@ -21,6 +21,9 @@ struct AddDrinkView: View {
     @State private var showSpecialEditions = false
     @State private var useCustomOunces = false
     @State private var customOuncesText: String = ""
+    @State private var priceText: String = ""
+    @State private var selectedPlace: GuideCandidate?
+    @State private var verifyPlace = true
     @State private var selectedRating: DrinkRating? = nil
     /// nil = now
     @State private var drinkTime: Date? = nil
@@ -93,6 +96,16 @@ struct AddDrinkView: View {
                         selectedCategory: $selectedCategory
                     )
 
+                    if isRestaurantDrink {
+                        WhereFromSection(
+                            type: selectedType,
+                            brand: effectiveBrand,
+                            isNow: drinkTime == nil,
+                            selectedPlace: $selectedPlace,
+                            verifyPlace: $verifyPlace
+                        )
+                    }
+
                     DrinkTimeSection(drinkTime: $drinkTime)
 
                     RatingSection(selectedRating: $selectedRating)
@@ -116,6 +129,8 @@ struct AddDrinkView: View {
                             customOuncesText: $customOuncesText,
                             defaultOunces: selectedType.ounces
                         )
+
+                        PriceInputSection(priceText: $priceText, type: selectedType)
 
                         NoteInputView(note: $note)
                     }
@@ -178,6 +193,11 @@ struct AddDrinkView: View {
                 Text(validationAlertMessage)
             }
         }
+    }
+
+    /// Fountain drinks come from somewhere worth naming.
+    private var isRestaurantDrink: Bool {
+        [.mcdonalds, .chickfila, .sonic, .sevenEleven, .fountain].contains(selectedType.category)
     }
 
     private var isPostingGlobally: Bool {
@@ -314,10 +334,23 @@ struct AddDrinkView: View {
             rating: selectedRating,
             photo: capturedPhoto,
             stateCode: entryStateCode,
+            price: PriceBook.parse(priceText),
+            placeName: isRestaurantDrink ? selectedPlace?.name : nil,
             visibility: visibility,
             timestamp: timestamp
         )
         store.checkBadges(with: badgeStore)
+
+        // Logging a Diet Coke from a restaurant verifies it in the guide.
+        if isRestaurantDrink, verifyPlace, effectiveBrand == .dietCoke, let place = selectedPlace {
+            Task {
+                do {
+                    try await RestaurantGuideService.shared.submitReport(for: place, pour: .dietCoke, source: "addDrink")
+                } catch {
+                    AppLogger.supabase.error("Add Drink verify failed: \(error.localizedDescription)")
+                }
+            }
+        }
 
         // The 52-state America 250 series is mini-can-only, so only auto-collect
         // when the logged drink is a mini can with that special edition. A photo
