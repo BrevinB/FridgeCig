@@ -3,6 +3,7 @@ import SwiftUI
 struct BrandSelectorView: View {
     @Binding var selectedBrand: BeverageBrand?
     let defaultBrand: BeverageBrand
+    @State private var confirmingStray = false
 
     private var effectiveBrand: BeverageBrand {
         selectedBrand ?? defaultBrand
@@ -16,7 +17,7 @@ struct BrandSelectorView: View {
                 .foregroundColor(.dietCokeCharcoal)
 
             HStack(spacing: 8) {
-                ForEach(BeverageBrand.allCases) { brand in
+                ForEach(BeverageBrand.loyal) { brand in
                     BrandButton(
                         brand: brand,
                         isSelected: effectiveBrand == brand,
@@ -28,10 +29,66 @@ struct BrandSelectorView: View {
                     }
                 }
             }
+
+            strayRow
         }
         .padding(12)
         .background(Color.dietCokeCardBackground)
         .cornerRadius(12)
+        // An alert, not a confirmationDialog: that one shows as a popover and drops the cancel button.
+        .alert("Regular Coke? Really?", isPresented: $confirmingStray) {
+            Button("Yes, I strayed") {
+                withAnimation(.easeInOut(duration: 0.2)) { selectedBrand = .regularCoke }
+                HapticManager.lightImpact()
+            }
+            Button("Never mind, I'm loyal", role: .cancel) {}
+        } message: {
+            Text("We'll log it, but it won't count toward your streak, stats, badges or the leaderboard.")
+        }
+    }
+
+    /// Regular Coke is easy to find, but never one of the real choices above.
+    @ViewBuilder
+    private var strayRow: some View {
+        if effectiveBrand.isRegularCoke {
+            HStack(spacing: 8) {
+                BrandIconView(brand: .regularCoke, size: DrinkIconSize.sm)
+                    .foregroundStyle(BeverageBrand.regularCoke.color)
+                Text(RegularCokeShame.pickerLine)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Button("Undo") {
+                    withAnimation(.easeInOut(duration: 0.2)) { selectedBrand = nil }
+                }
+                .font(.caption.weight(.semibold))
+            }
+            .padding(10)
+            .background(BeverageBrand.regularCoke.lightColor, in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityElement(children: .combine)
+        } else {
+            Button {
+                confirmingStray = true
+            } label: {
+                HStack(spacing: 8) {
+                    BrandIconView(brand: .regularCoke, size: DrinkIconSize.sm)
+                    (Text(BeverageBrand.regularCoke.rawValue).fontWeight(.semibold)
+                        + Text(" · ")
+                        + Text(RegularCokeShame.pickerTeaser).italic())
+                        .font(.caption)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                }
+                .foregroundStyle(.secondary)
+                .padding(10)
+                .background(BeverageBrand.regularCoke.lightColor, in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Regular Coke, \(RegularCokeShame.pickerTeaser)")
+        }
     }
 }
 

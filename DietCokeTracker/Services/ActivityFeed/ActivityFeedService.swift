@@ -141,6 +141,17 @@ class ActivityFeedService: ObservableObject {
                 }
             }
             androidReactionsOnMine = bridged.reactionsOnMine
+            // Global photos posted before 2.6.1 aren't on Android's Global feed yet: copy
+            // the last 30 days' once.
+            let myGlobal = fetchedActivities.filter { $0.userID == currentUserID && $0.isGlobalPhoto }
+            if !myGlobal.isEmpty, !UserDefaults.standard.bool(forKey: "screenshotDemo") {
+                Task { [weak self] in
+                    await SocialBridge.shared.backfillGlobalPhotos(myGlobal) { post in
+                        guard let ref = post.payload.photoURL else { return nil }
+                        return await self?.fetchPhoto(recordName: ref)
+                    }
+                }
+            }
             fetchedActivities += bridged.items.filter { !blockedUserIDs.contains($0.userID) }
             AppLogger.activity.debug("Parsed \(fetchedActivities.count) activities")
 
@@ -299,7 +310,8 @@ class ActivityFeedService: ObservableObject {
             profileEmoji: currentProfileEmoji
         )
 
-        await postActivity(activity)
+        // A Global photo goes to Supabase with its image, for Android's Global feed.
+        await postActivity(activity, photo: isGlobalPhoto ? photo : nil)
     }
 
     /// Delete a drink activity when the drink entry is deleted
@@ -403,8 +415,16 @@ class ActivityFeedService: ObservableObject {
     }
 
     func fetchPhoto(recordName: String) async -> UIImage? {
+        #if DEBUG
+        if recordName.hasPrefix(FakeGlobalFeed.photoPrefix) { return FakeGlobalFeed.photo(recordName) }
+        #endif
         if let cached = photoCache[recordName] {
             return cached
+        }
+        if recordName.hasPrefix(SocialBridge.photoPrefix) {
+            let image = await SocialBridge.shared.photo(path: String(recordName.dropFirst(SocialBridge.photoPrefix.count)))
+            if let image { photoCache[recordName] = image }
+            return image
         }
 
         do {
@@ -424,7 +444,11 @@ class ActivityFeedService: ObservableObject {
         }
     }
 
-    private func postActivity(_ activity: ActivityItem) async {
+    private func postActivity(_ activity: ActivityItem, photo: UIImage? = nil) async {
+        #if DEBUG
+        // Marketing captures: the demo person's badges never reach the feed or CloudKit.
+        if UserDefaults.standard.bool(forKey: "screenshotDemo") { return }
+        #endif
         AppLogger.activity.debug("Posting activity: \(activity.type.rawValue) by \(activity.displayName) visibility: \(activity.visibility.rawValue)")
 
         // Add to local list immediately
@@ -432,9 +456,9 @@ class ActivityFeedService: ObservableObject {
 
         // Friends on Android read posts from Supabase.
         #if DEBUG
-        if !UserDefaults.standard.bool(forKey: "screenshotDemo") { SocialBridge.shared.mirror(activity) }
+        if !UserDefaults.standard.bool(forKey: "screenshotDemo") { SocialBridge.shared.mirror(activity, photo: photo) }
         #else
-        SocialBridge.shared.mirror(activity)
+        SocialBridge.shared.mirror(activity, photo: photo)
         #endif
 
         do {
@@ -475,7 +499,8 @@ class ActivityFeedService: ObservableObject {
     func setReaction(_ reaction: Reaction?, on activity: ActivityItem) async {
         guard let currentID = currentUserID else { return }
         let live = activities.first(where: { $0.id == activity.id }) ?? activity
-        let updated = ActivityItem.applying(reaction, by: currentID, cheers: live.cheersUserIDs, entries: live.reactionEntries)
+        let reactedAt = Date()
+        let updated = ActivityItem.applying(reaction, by: currentID, cheers: live.cheersUserIDs, entries: live.reactionEntries, at: reactedAt)
 
         if let index = activities.firstIndex(where: { $0.id == activity.id }) {
             activities[index].cheersUserIDs = updated.cheers
@@ -484,6 +509,9 @@ class ActivityFeedService: ObservableObject {
         }
         // Notify so GlobalFeedService can update too
         cheersUpdated.send((activity.id, updated.cheers.count, updated.cheers, updated.entries))
+        #if DEBUG
+        if FakeGlobalFeed.isFake(userID: activity.userID) { return }
+        #endif
         if reaction != nil { TelemetryService.reactionSent(reaction!.rawValue, isGlobal: activity.isGlobalPhoto) }
 
         // A friend on Android: the post and its reactions live in Supabase.
@@ -504,7 +532,8 @@ class ActivityFeedService: ObservableObject {
                 let next = ActivityItem.applying(
                     reaction, by: currentID,
                     cheers: record["cheersUserIDs"] as? [String] ?? [],
-                    entries: record["reactions"] as? [String]
+                    entries: record["reactions"] as? [String],
+                    at: reactedAt
                 )
                 record["cheersUserIDs"] = next.cheers.isEmpty ? nil : next.cheers
                 record["cheersCount"] = next.cheers.count
@@ -532,9 +561,16 @@ class ActivityFeedService: ObservableObject {
     // MARK: - Content Reports
 
     func submitReport(activityID: String, reportedUserID: String, reporterUserID: String, reason: ContentReport.ReportReason, details: String?) async {
+        #if DEBUG
+        if FakeGlobalFeed.isFake(userID: reportedUserID) { return }
+        #endif
         if SocialBridge.shared.isBridged(userID: reportedUserID), let id = UUID(uuidString: activityID) {
             await SocialBridge.shared.report(activityID: id, reportedUserID: reportedUserID, reason: reason.rawValue, details: details)
             return
+        }
+        // An iPhone person's Global photo may also be on Android's feed: hide that copy too.
+        if let id = UUID(uuidString: activityID) {
+            Task { await SocialBridge.shared.reportMirrored(activityID: id, reason: reason.rawValue, details: details) }
         }
         let report = ContentReport(
             reportedActivityID: activityID,
@@ -699,6 +735,36 @@ class ActivityFeedService: ObservableObject {
                 cheersCount: 19,
                 cheersUserIDs: []
             ),
+        ] + myTestPosts()
+    }
+
+    /// Your own posts with reactions on them, so the notifications bell has something to show.
+    private func myTestPosts() -> [ActivityItem] {
+        guard let me = currentUserID else { return [] }
+        func post(hoursAgo: Double, type: ActivityType, payload: ActivityPayload, global: Bool, reactions: [(String, Reaction, Double)]) -> ActivityItem {
+            var item = ActivityItem(
+                userID: me, displayName: "You", type: type,
+                timestamp: Date().addingTimeInterval(-hoursAgo * 3600), payload: payload,
+                isGlobalPhoto: global, visibility: global ? .public : .friends
+            )
+            for (user, reaction, minutesAgo) in reactions {
+                let next = ActivityItem.applying(reaction, by: user, cheers: item.cheersUserIDs, entries: item.reactionEntries,
+                                                 at: Date().addingTimeInterval(-minutesAgo * 60))
+                item.cheersUserIDs = next.cheers
+                item.reactionEntries = next.entries
+            }
+            item.cheersCount = item.cheersUserIDs.count
+            return item
+        }
+        return [
+            post(hoursAgo: 5, type: .drinkLog,
+                 payload: .forDrink(type: .bottle20oz, note: "first sip of the day", hasPhoto: true, photoURL: FakeGlobalFeed.photoPrefix + "0"),
+                 global: true, reactions: [("test3", .love, 200), ("test1", .fire, 95), ("test2", .cheers, 3)]),
+            post(hoursAgo: 30, type: .drinkLog,
+                 payload: .forDrink(type: .mcdonaldsLarge, note: nil, hasPhoto: true, photoURL: FakeGlobalFeed.photoPrefix + "2"),
+                 global: true, reactions: [("test5", .lol, 1500)]),
+            post(hoursAgo: 80, type: .streakMilestone, payload: .forStreak(30),
+                 global: false, reactions: [("test4", .cheers, 4300)]),
         ]
     }
 

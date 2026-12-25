@@ -2,13 +2,14 @@ import SwiftUI
 
 struct RatingSection: View {
     @Binding var selectedRating: DrinkRating?
+    var isRegularCoke = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "star.fill")
                     .foregroundColor(.yellow)
-                Text("Rate this DC")
+                Text(isRegularCoke ? "Rate this mistake" : "Rate this DC")
                     .font(.headline)
                     .foregroundColor(.dietCokeCharcoal)
 

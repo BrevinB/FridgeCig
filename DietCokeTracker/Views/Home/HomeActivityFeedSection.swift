@@ -7,117 +7,81 @@ struct HomeActivityFeedSection: View {
     @EnvironmentObject var friendService: FriendConnectionService
     @EnvironmentObject var globalFeedService: GlobalFeedService
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var communityPhotos: [String: UIImage] = [:]
+    /// What was last on screen, kept up while a refresh empties the service's list.
+    @State private var lastCommunityItems: [ActivityItem] = []
+    @State private var selectedItem: ActivityItem?
 
-    private var recentActivities: [ActivityItem] {
-        Array(activityService.activities.prefix(5))
+    /// One big photo plus a 2x2 grid.
+    private static let communityLimit = 5
+
+    private var communityItems: [ActivityItem] {
+        let latest = Array(globalFeedService.items.prefix(Self.communityLimit))
+        return latest.isEmpty && globalFeedService.isLoading ? lastCommunityItems : latest
     }
 
-    /// Everyone sees recent Global feed photos first; friends' activity
-    /// (if any) follows underneath.
+    /// Everyone sees the Global feed first; friends' activity (if any) is a short list under it.
     private var showsCommunity: Bool {
-        !communityItems.isEmpty
+        !communityItems.isEmpty || globalFeedService.isLoading
     }
 
     private var hasFriends: Bool { !friendService.friends.isEmpty }
 
-    private var communityItems: [ActivityItem] {
-        Array(globalFeedService.items.prefix(6))
+    private var recentActivities: [ActivityItem] {
+        Array(activityService.activities.prefix(showsCommunity ? 2 : 5))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(showsCommunity ? "FROM THE COMMUNITY" : "ACTIVITY")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .tracking(1.5)
-                    .foregroundColor(.dietCokeDarkSilver)
-
-                Spacer()
-
-                if showsCommunity {
-                    NavigationLink {
-                        GlobalFeedView()
-                            .navigationTitle("Global Feed")
-                            .navigationBarTitleDisplayMode(.inline)
-                    } label: {
-                        Text("See All")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.dietCokeRed)
-                    }
-                } else if !activityService.activities.isEmpty {
-                    NavigationLink {
-                        ActivityFeedView()
-                    } label: {
-                        Text("See All")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.dietCokeRed)
-                    }
-                }
-            }
-
             if showsCommunity {
-                communityStrip
+                sectionHeader("FROM THE COMMUNITY", showsSeeAll: true) {
+                    GlobalFeedView(source: "today")
+                        .navigationTitle("Global Feed")
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+                communitySection
             }
 
-            // Friend activity sits under the community strip. Friendless users
-            // with a community strip don't need the "add friends" empty state too.
+            // Friendless users who can see the community don't need the "add friends" empty state too.
             if hasFriends || !showsCommunity {
-                if showsCommunity {
-                    HStack {
-                        Text("FRIENDS")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .tracking(1.5)
-                            .foregroundColor(.dietCokeDarkSilver)
-                        Spacer()
-                        if !activityService.activities.isEmpty {
-                            NavigationLink {
-                                ActivityFeedView()
-                            } label: {
-                                Text("See All")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundColor(.dietCokeRed)
-                            }
-                        }
-                    }
-                    .padding(.top, 4)
+                if showsCommunity { Divider() }
+                sectionHeader(showsCommunity ? "FRIENDS" : "ACTIVITY",
+                              showsSeeAll: !activityService.activities.isEmpty) {
+                    ActivityFeedView()
                 }
-
-                if activityService.isLoading && recentActivities.isEmpty {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 24)
-                } else if recentActivities.isEmpty {
-                    emptyState
-                } else {
-                    VStack(spacing: 10) {
-                        ForEach(recentActivities) { activity in
-                            ActivityItemRow(activity: activity)
-                        }
-                    }
-                }
+                friendsSection
             }
         }
         .padding(20)
         .background(Color.dietCokeCardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.3 : 0.06), radius: 12, x: 0, y: 4)
+        .sheet(item: $selectedItem) { item in
+            // The live item, so reactions stay current while it's open.
+            GlobalFeedDetailView(
+                item: globalFeedService.items.first(where: { $0.id == item.id }) ?? item,
+                photo: item.payload.photoURL.flatMap { communityPhotos[$0] }
+            )
+        }
         .task(id: identityService.state) {
             guard identityService.state == .ready,
                   let userID = identityService.currentProfile?.userIDString else { return }
             let friendIDs = friendService.friends.map { $0.userIDString }
             activityService.configure(currentUserID: userID, friendIDs: friendIDs)
-            // Community strip shows for everyone, so load both feeds together.
+            globalFeedService.observeCheersUpdates(from: activityService)
             async let friends: Void = activityService.fetchActivities()
-            async let community: Void = globalFeedService.refresh()
+            async let community: Void = refreshCommunity(userID: userID)
             _ = await (friends, community)
         }
         .task(id: communityItems.map(\.id)) {
             // Keyed on the items so a freshly posted Global photo (inserted
-            // locally) gets its thumbnail too.
-            guard showsCommunity else { return }
-            for item in communityItems {
+            // locally) gets its picture too.
+            let items = communityItems
+            guard !items.isEmpty else { return }
+            lastCommunityItems = items
+            for item in items {
                 guard let photoURL = item.payload.photoURL, communityPhotos[photoURL] == nil else { continue }
                 if let image = await globalFeedService.fetchPhoto(recordName: photoURL) {
                     communityPhotos[photoURL] = image
@@ -126,52 +90,201 @@ struct HomeActivityFeedSection: View {
         }
     }
 
-    private var communityStrip: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(communityItems) { item in
-                        communityCell(for: item)
+    /// Blocked people have to be known before the feed loads, or their photos show up here.
+    private func refreshCommunity(userID: String) async {
+        if let blocked = try? await friendService.fetchBlockedUserIDs(forUserID: userID) {
+            globalFeedService.configure(blockedUserIDs: blocked)
+        }
+        await globalFeedService.refresh()
+    }
+
+    private func sectionHeader<Destination: View>(
+        _ title: String,
+        showsSeeAll: Bool,
+        @ViewBuilder destination: @escaping () -> Destination
+    ) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .tracking(1.5)
+                .foregroundColor(.dietCokeDarkSilver)
+
+            Spacer()
+
+            if showsSeeAll {
+                NavigationLink(destination: destination) {
+                    Text("See All")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.dietCokeRed)
+                }
+            }
+        }
+    }
+
+    // MARK: - Community
+
+    @ViewBuilder
+    private var communitySection: some View {
+        let items = communityItems
+        VStack(alignment: .leading, spacing: 8) {
+            if let hero = items.first {
+                // Whole rows only, so the grid never ends on a gap.
+                let rest = Array(items.dropFirst())
+                let gridItems = Array(rest.prefix(rest.count - rest.count % 2))
+                // Side by side on iPad, where a full-width square would fill the screen.
+                let layout = sizeClass == .regular
+                    ? AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+                    : AnyLayout(VStackLayout(spacing: 8))
+                layout {
+                    communityCell(for: hero, position: 0)
+                        .frame(maxWidth: sizeClass == .regular ? 480 : .infinity)
+                    if !gridItems.isEmpty {
+                        communityGrid(gridItems)
+                            .frame(maxWidth: sizeClass == .regular ? 480 : .infinity)
                     }
                 }
+            } else {
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(Color.dietCokeSilver.opacity(0.15))
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: sizeClass == .regular ? 480 : .infinity)
+                    .overlay { ProgressView().tint(.dietCokeDarkSilver) }
             }
 
             Text("Log a drink with a photo to join them")
                 .font(.system(size: 12))
                 .foregroundColor(.dietCokeDarkSilver)
+                .padding(.top, 4)
         }
     }
 
-    @ViewBuilder
-    private func communityCell(for item: ActivityItem) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            if let photoURL = item.payload.photoURL, let image = communityPhotos[photoURL] {
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                Rectangle()
-                    .fill(Color.dietCokeSilver.opacity(0.15))
-                    .overlay {
-                        ProgressView()
-                            .tint(.dietCokeDarkSilver)
-                    }
+    private func communityGrid(_ items: [ActivityItem]) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                communityCell(for: item, position: index + 1)
             }
-
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.5)],
-                startPoint: .center,
-                endPoint: .bottom
-            )
-
-            Text(item.displayName)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(.white)
-                .lineLimit(1)
-                .padding(6)
         }
-        .frame(width: 96, height: 96)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func communityCell(for item: ActivityItem, position: Int) -> some View {
+        let isHero = position == 0
+        let shape = RoundedRectangle(cornerRadius: isHero ? 16 : 12)
+        return Button {
+            TelemetryService.globalPhotoOpened(source: "today", position: position)
+            selectedItem = item
+        } label: {
+            Color.dietCokeSilver.opacity(0.15)
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if let photoURL = item.payload.photoURL, let image = communityPhotos[photoURL] {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        ProgressView().tint(.dietCokeDarkSilver)
+                    }
+                }
+                .overlay {
+                    LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                }
+                .overlay(alignment: .topLeading) {
+                    if item.isStray { StrayedBadge() }
+                }
+                .overlay(alignment: .bottom) {
+                    cellCaption(for: item, isHero: isHero)
+                }
+                .clipShape(shape)
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText(for: item))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func cellCaption(for item: ActivityItem, isHero: Bool) -> some View {
+        HStack(alignment: .bottom, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.displayName)
+                    .font(.system(size: isHero ? 17 : 12, weight: .semibold))
+                if isHero {
+                    Text([item.payload.drinkType?.displayName, item.formattedTime]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 13))
+                        .opacity(0.9)
+                }
+            }
+            Spacer(minLength: 0)
+            if item.cheersCount > 0 {
+                Text("\(item.topReactions.prefix(isHero ? 3 : 1).map(\.emoji).joined()) \(item.cheersCount)")
+                    .font(.system(size: isHero ? 15 : 11, weight: .semibold))
+                    .layoutPriority(1)
+            }
+        }
+        .lineLimit(1)
+        .foregroundColor(.white)
+        .padding(isHero ? 14 : 8)
+    }
+
+    private func accessibilityText(for item: ActivityItem) -> String {
+        var parts = ["Photo from \(item.displayName)"]
+        if let drink = item.payload.drinkType?.displayName { parts.append(drink) }
+        if item.isStray { parts.append("Regular Coke") }
+        parts.append(item.formattedTime)
+        if item.cheersCount > 0 {
+            parts.append(item.cheersCount == 1 ? "1 reaction" : "\(item.cheersCount) reactions")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    // MARK: - Friends
+
+    @ViewBuilder
+    private var friendsSection: some View {
+        if !recentActivities.isEmpty {
+            VStack(spacing: 12) {
+                ForEach(recentActivities) { activity in
+                    NavigationLink {
+                        ActivityFeedView()
+                    } label: {
+                        friendRow(activity)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        } else if activityService.isLoading {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+        } else if showsCommunity {
+            Text("Nothing new from your friends yet")
+                .font(.system(size: 13))
+                .foregroundColor(.dietCokeDarkSilver)
+        } else {
+            emptyState
+        }
+    }
+
+    private func friendRow(_ activity: ActivityItem) -> some View {
+        HStack(spacing: 10) {
+            AvatarView(
+                displayName: activity.displayName,
+                profilePhotoID: activity.profilePhotoID,
+                profileEmoji: activity.profileEmoji,
+                size: 32
+            )
+            Text(activity.title)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(.dietCokeCharcoal)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Text(activity.formattedTime)
+                .font(.system(size: 12))
+                .foregroundColor(.dietCokeDarkSilver)
+                .lineLimit(1)
+                .layoutPriority(1)
+        }
+        .contentShape(Rectangle())
     }
 
     private var emptyState: some View {

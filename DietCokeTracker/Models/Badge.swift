@@ -16,6 +16,11 @@ struct Badge: Identifiable, Codable, Equatable {
         unlockedAt != nil
     }
 
+    static let relapseID = "the_relapse"
+
+    /// Secret badges stay out of the locked list and the totals, and never post to the feed.
+    var isSecret: Bool { id == Badge.relapseID }
+
     var formattedUnlockDate: String? {
         guard let date = unlockedAt else { return nil }
         let formatter = DateFormatter()
@@ -385,6 +390,9 @@ struct BadgeDefinitions {
     // MARK: - Lifestyle Badges (Funny/Shareable)
 
     static let lifestyle: [Badge] = [
+        // Secret: only shows up once you've earned it.
+        Badge(id: Badge.relapseID, type: .lifestyle, title: "The Relapse",
+              description: "Logged a Regular Coke. We're not mad, just disappointed.", icon: "eye.slash.fill", rarity: .common),
         // Time-based
         Badge(id: "early_bird", type: .lifestyle, title: "Early Bird",
               description: "Log a {drink} before 6am. The real ones know.", icon: "sunrise.fill", rarity: .uncommon),

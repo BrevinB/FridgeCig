@@ -44,7 +44,7 @@ struct FeedView: View {
             case .friends:
                 ActivityFeedView()
             case .global:
-                GlobalFeedView()
+                GlobalFeedView(source: "social")
             }
         }
         .toolbar {

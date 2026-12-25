@@ -6,7 +6,7 @@ struct TodayDrinksSection: View {
     @State private var showingHistory = false
 
     var todayEntries: [DrinkEntry] {
-        store.entries.filter { $0.isToday }
+        store.allEntries.filter { $0.isToday }
     }
 
     var body: some View {

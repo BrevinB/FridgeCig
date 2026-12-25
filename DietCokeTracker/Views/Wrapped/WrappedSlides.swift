@@ -43,7 +43,7 @@ enum WrappedSlide: String, Identifiable, CaseIterable {
     static func slides(for w: YearWrapped) -> [WrappedSlide] {
         allCases.filter { slide in
             switch slide {
-            case .brands: return w.brands.count > 1
+            case .brands: return w.brands.count > 1 || w.strayCount > 0
             case .consistency: return w.showsConsistency
             case .timing: return w.showsTiming
             case .biggestDay: return (w.biggestDay?.count ?? 0) > 1
@@ -344,6 +344,12 @@ struct WrappedSlideView: View {
             }
             .padding(.top, 8)
             .wrappedReveal(3)
+            if wrapped.strayCount > 0 {
+                Label(RegularCokeShame.strayedLine(wrapped.strayCount), systemImage: "eye.slash")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(p.secondary)
+                    .wrappedReveal(4)
+            }
             Spacer()
         }
     }

@@ -52,6 +52,15 @@ class IdentityService: ObservableObject {
     func initialize() async {
         state = .loading
 
+        #if DEBUG && targetEnvironment(simulator)
+        // Marketing captures: a made-up profile that is never saved anywhere.
+        if DemoSocialData.isActive {
+            (currentIdentity, currentProfile) = DemoSocialData.identity()
+            state = .ready
+            return
+        }
+        #endif
+
         // Check for local cache first
         if let localIdentity = loadLocalIdentity() {
             currentIdentity = localIdentity
@@ -258,7 +267,7 @@ class IdentityService: ObservableObject {
         )
 
         if let badgeStore {
-            profile.earnedBadgeIDs = Array(badgeStore.unlockedBadges.keys)
+            profile.earnedBadgeIDs = badgeStore.unlockedBadges.keys.filter { $0 != Badge.relapseID }
         }
 
         currentProfile = profile

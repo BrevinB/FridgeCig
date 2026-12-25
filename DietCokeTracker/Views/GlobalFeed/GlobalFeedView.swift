@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct GlobalFeedView: View {
+    /// Where it was opened from, for telemetry: "today" or "social".
+    let source: String
+
     @EnvironmentObject var globalFeedService: GlobalFeedService
     @EnvironmentObject var activityService: ActivityFeedService
     @EnvironmentObject var friendService: FriendConnectionService
@@ -78,6 +81,7 @@ struct GlobalFeedView: View {
             Text("Your drink photos will appear here for the whole community. Photos are screened for safety first, and you can turn this off anytime in Sharing Settings.")
         }
         .onAppear {
+            TelemetryService.globalFeedOpened(source: source)
             withAnimation(.easeOut(duration: 0.3)) {
                 hasAppeared = true
             }
@@ -205,6 +209,7 @@ struct GlobalFeedView: View {
                         photo: photoCache[item.payload.photoURL ?? ""]
                     )
                     .onTapGesture {
+                        TelemetryService.globalPhotoOpened(source: source == "today" ? "todaySeeAll" : source, position: index)
                         selectedItem = item
                     }
                     .onAppear {
@@ -410,13 +415,29 @@ private struct GlobalFeedCard: View {
                 Spacer()
             }
         }
+        .overlay(alignment: .topLeading) {
+            if item.isStray { StrayedBadge() }
+        }
         .contentShape(Rectangle())
+    }
+}
+
+/// Marks a Regular Coke on photo feeds.
+struct StrayedBadge: View {
+    var body: some View {
+        Text(RegularCokeShame.feedBadge)
+            .font(.system(size: 10, weight: .heavy, design: .rounded))
+            .foregroundColor(.white)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(Color.black.opacity(0.6)))
+            .padding(8)
     }
 }
 
 #if DEBUG
 #Preview {
-    GlobalFeedView()
+    GlobalFeedView(source: "preview")
         .withPreviewEnvironment()
 }
 #endif

@@ -57,7 +57,7 @@ extension DrinkEntry: Codable {
         id = try container.decode(UUID.self, forKey: .id)
         type = try container.decode(DrinkType.self, forKey: .type)
         // Default to dietCoke for existing entries without brand
-        brand = try container.decodeIfPresent(BeverageBrand.self, forKey: .brand) ?? .dietCoke
+        brand = (try? container.decodeIfPresent(BeverageBrand.self, forKey: .brand)) ?? .dietCoke
         timestamp = try container.decode(Date.self, forKey: .timestamp)
         note = try container.decodeIfPresent(String.self, forKey: .note)
         // Decode leniently: editions are added often, and an unknown one from a

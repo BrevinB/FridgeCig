@@ -46,13 +46,19 @@ struct ActivityItem: Identifiable, Codable {
     var cheersUserIDs: [String]
     /// "userID|reaction" for anyone who reacted with something other than 🎉. Older app
     /// versions only know `cheersUserIDs`, so that stays the list of who reacted; an entry
-    /// here only counts while its user is still in `cheersUserIDs`.
+    /// here only counts while its user is still in `cheersUserIDs`. Since 2.6.1 each reaction
+    /// also adds "userID|at:<unix seconds>" (older versions skip entries they can't read).
     var reactionEntries: [String]?
+    /// When CloudKit last saved this post: no reaction on it can be newer.
+    var modifiedAt: Date?
     var isPremium: Bool
     var isGlobalPhoto: Bool
     var visibility: PostVisibility
     var profilePhotoID: String?
     var profileEmoji: String?
+
+    /// A Regular Coke, confessed.
+    var isStray: Bool { payload.strayed == true }
 
     var isLocalOnly: Bool {
         visibility == .onlyMe
@@ -106,7 +112,7 @@ struct ActivityItem: Identifiable, Codable {
             }
             return "\(displayName) is on a streak"
         case .drinkLog:
-            return "\(displayName) logged a drink"
+            return isStray ? "\(displayName) strayed" : "\(displayName) logged a drink"
         }
     }
 
@@ -146,6 +152,9 @@ struct ActivityPayload: Codable {
     var drinkSpecialEdition: String?  // SpecialEdition raw value
     var drinkBrand: BeverageBrand?
     var drinkStateCode: String?  // 2-letter code for America 250 mini cans
+    /// A Regular Coke. Sent instead of `drinkBrand`: apps before 2.6.1 don't know that
+    /// brand and would fail to read the whole payload, photo included.
+    var strayed: Bool?
 
     init(
         badgeID: String? = nil,
@@ -211,7 +220,7 @@ struct ActivityPayload: Codable {
     }
 
     static func forDrink(type: DrinkType, note: String?, hasPhoto: Bool, photoURL: String? = nil, entryID: String? = nil, rating: DrinkRating? = nil, ounces: Double? = nil, specialEdition: SpecialEdition? = nil, brand: BeverageBrand? = nil, stateCode: String? = nil) -> ActivityPayload {
-        ActivityPayload(
+        var payload = ActivityPayload(
             drinkType: type,
             drinkNote: note,
             hasPhoto: hasPhoto,
@@ -220,9 +229,11 @@ struct ActivityPayload: Codable {
             drinkRating: rating,
             drinkOunces: ounces,
             drinkSpecialEdition: specialEdition?.rawValue,
-            drinkBrand: brand,
+            drinkBrand: brand == .regularCoke ? nil : brand,
             drinkStateCode: stateCode
         )
+        if brand == .regularCoke { payload.strayed = true }
+        return payload
     }
 }
 
@@ -304,6 +315,7 @@ extension ActivityItem {
         self.cheersCount = (record["cheersCount"] as? Int64).map { Int($0) } ?? 0
         self.cheersUserIDs = record["cheersUserIDs"] as? [String] ?? []
         self.reactionEntries = record["reactions"] as? [String]
+        self.modifiedAt = record.modificationDate
         self.isPremium = (record["isPremium"] as? Int64 ?? 0) == 1
         self.isGlobalPhoto = (record["isGlobalPhoto"] as? Int64 ?? 0) == 1
         self.visibility = PostVisibility(rawValue: record["visibility"] as? String ?? "") ?? .friends
@@ -408,6 +420,21 @@ extension ActivityItem {
         return all
     }
 
+    private static let timePrefix = "at:"
+
+    /// When each person reacted, for reactions left from 2.6.1 on.
+    var reactionTimes: [String: Date] {
+        var times: [String: Date] = [:]
+        for entry in reactionEntries ?? [] {
+            let parts = entry.split(separator: "|", maxSplits: 1).map(String.init)
+            if parts.count == 2, parts[1].hasPrefix(Self.timePrefix),
+               let t = TimeInterval(parts[1].dropFirst(Self.timePrefix.count)) {
+                times[parts[0]] = Date(timeIntervalSince1970: t)
+            }
+        }
+        return times
+    }
+
     /// Most-used first, for the little summary on a post ("🔥🎉 4").
     var topReactions: [Reaction] {
         let counts = Dictionary(grouping: reactions.values, by: { $0 }).mapValues(\.count)
@@ -417,7 +444,7 @@ extension ActivityItem {
     /// Sets (or with nil, clears) one person's reaction, keeping both fields in step.
     static func applying(
         _ reaction: Reaction?, by userID: String,
-        cheers: [String], entries: [String]?
+        cheers: [String], entries: [String]?, at date: Date = Date()
     ) -> (cheers: [String], entries: [String]) {
         var cheers = cheers.filter { $0 != userID }
         var entries = (entries ?? []).filter { !$0.hasPrefix(userID + "|") }
@@ -427,6 +454,7 @@ extension ActivityItem {
         if let reaction {
             cheers.append(userID)
             if reaction != .cheers { entries.append("\(userID)|\(reaction.rawValue)") }
+            entries.append("\(userID)|\(timePrefix)\(Int(date.timeIntervalSince1970))")
         }
         return (cheers, entries)
     }

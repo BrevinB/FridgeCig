@@ -91,7 +91,7 @@ struct SettingsView: View {
 
         exportDict["preferences"] = preferences.exportAllData()
 
-        let entriesData = store.entries.map { entry -> [String: Any] in
+        let entriesData = store.allEntries.map { entry -> [String: Any] in
             var dict: [String: Any] = [
                 "id": entry.id.uuidString,
                 "timestamp": ISO8601DateFormatter().string(from: entry.timestamp),
@@ -105,8 +105,8 @@ struct SettingsView: View {
             return dict
         }
         exportDict["drinkEntries"] = entriesData
-        exportDict["totalDrinks"] = store.entries.count
-        exportDict["totalOunces"] = store.entries.reduce(0) { $0 + $1.ounces }
+        exportDict["totalDrinks"] = store.allEntries.count
+        exportDict["totalOunces"] = store.allEntries.reduce(0) { $0 + $1.ounces }
 
         if let identity = identityService.currentIdentity {
             exportDict["userIdentity"] = [

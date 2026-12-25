@@ -6,8 +6,17 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
     case dietCokeCaffeineFree = "Diet Coke Caffeine Free"
     case cokeZero = "Coke Zero"
     case cokeZeroCaffeineFree = "Coke Zero Caffeine Free"
+    /// The "shame" option: logged and shown, but it never counts toward stats,
+    /// streaks, badges or leaderboards. Has its own row under the brand picker.
+    case regularCoke = "Regular Coke"
 
     var id: String { rawValue }
+
+    /// The brands we're loyal to: every picker, filter and breakdown uses these.
+    static var loyal: [BeverageBrand] { allCases.filter { $0 != .regularCoke } }
+
+    var isRegularCoke: Bool { self == .regularCoke }
+    var countsTowardStats: Bool { !isRegularCoke }
 
     var shortName: String {
         switch self {
@@ -15,6 +24,7 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
         case .dietCokeCaffeineFree: return "DCCF"
         case .cokeZero: return "CZ"
         case .cokeZeroCaffeineFree: return "CZCF"
+        case .regularCoke: return "RC"
         }
     }
 
@@ -24,6 +34,7 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
         case .dietCokeCaffeineFree: return "diet-coke-caffeine-free"
         case .cokeZero: return "coke-zero"
         case .cokeZeroCaffeineFree: return "coke-zero-caffeine-free"
+        case .regularCoke: return "regular-coke"
         }
     }
 
@@ -39,6 +50,7 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
         case .dietCokeCaffeineFree: return Color(red: 0.85, green: 0.65, blue: 0.13) // Gold
         case .cokeZero: return Color(red: 0.89, green: 0.09, blue: 0.17) // CZ Red (same red as DC)
         case .cokeZeroCaffeineFree: return Color(red: 0.55, green: 0.35, blue: 0.17) // Bronze
+        case .regularCoke: return Color(red: 0.45, green: 0.42, blue: 0.40) // Disappointed grey
         }
     }
 
@@ -49,6 +61,7 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
         case .dietCokeCaffeineFree: return Color(red: 0.95, green: 0.85, blue: 0.55) // Light gold
         case .cokeZero: return Color(red: 0.08, green: 0.08, blue: 0.10) // Black
         case .cokeZeroCaffeineFree: return Color(red: 0.35, green: 0.22, blue: 0.12) // Dark bronze
+        case .regularCoke: return Color(red: 0.30, green: 0.28, blue: 0.27)
         }
     }
 
@@ -59,6 +72,7 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
         case .dietCokeCaffeineFree: return Color(red: 0.85, green: 0.65, blue: 0.13).opacity(0.15)
         case .cokeZero: return Color(red: 0.89, green: 0.09, blue: 0.17).opacity(0.12)
         case .cokeZeroCaffeineFree: return Color(red: 0.55, green: 0.35, blue: 0.17).opacity(0.15)
+        case .regularCoke: return Color(red: 0.45, green: 0.42, blue: 0.40).opacity(0.15)
         }
     }
 
@@ -95,6 +109,8 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
                 startPoint: .top,
                 endPoint: .bottom
             )
+        case .regularCoke:
+            return LinearGradient(colors: [Color(red: 0.45, green: 0.42, blue: 0.40), Color(red: 0.30, green: 0.28, blue: 0.27)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .cokeZeroCaffeineFree:
             return LinearGradient(
                 colors: [
@@ -140,6 +156,8 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+        case .regularCoke:
+            return LinearGradient(colors: [Color(red: 0.45, green: 0.42, blue: 0.40), Color(red: 0.30, green: 0.28, blue: 0.27)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .cokeZeroCaffeineFree:
             // Bronze gradient
             return LinearGradient(
@@ -186,6 +204,8 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
                 startPoint: .leading,
                 endPoint: .trailing
             )
+        case .regularCoke:
+            return LinearGradient(colors: [Color(red: 0.45, green: 0.42, blue: 0.40), Color(red: 0.30, green: 0.28, blue: 0.27)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .cokeZeroCaffeineFree:
             return LinearGradient(
                 colors: [
@@ -229,6 +249,8 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+        case .regularCoke:
+            return LinearGradient(colors: [Color(red: 0.45, green: 0.42, blue: 0.40).opacity(0.10), Color(red: 0.30, green: 0.28, blue: 0.27).opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .cokeZeroCaffeineFree:
             return LinearGradient(
                 colors: [
@@ -245,7 +267,7 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
     var caffeinePerTwelveOunces: Double {
         switch self {
         case .dietCoke: return 46
-        case .cokeZero: return 34
+        case .cokeZero, .regularCoke: return 34
         case .dietCokeCaffeineFree, .cokeZeroCaffeineFree: return 0
         }
     }
@@ -257,7 +279,7 @@ enum BeverageBrand: String, Codable, CaseIterable, Identifiable {
     var isCaffeineFree: Bool {
         switch self {
         case .dietCokeCaffeineFree, .cokeZeroCaffeineFree: return true
-        case .dietCoke, .cokeZero: return false
+        case .dietCoke, .cokeZero, .regularCoke: return false
         }
     }
 }

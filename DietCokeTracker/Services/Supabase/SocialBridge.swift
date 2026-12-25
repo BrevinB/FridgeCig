@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import CloudKit
 import Supabase
 
@@ -29,12 +30,19 @@ final class SocialBridge {
     private(set) var connections: [UUID: FriendConnection] = [:]
     /// People this person blocked in Supabase, by their user ID string.
     private var blockedConnectionIDs: [String: UUID] = [:]
+    /// Android people seen on the Global photo feed (usually not friends), by user ID string.
+    private(set) var globalAuthors: [String: UserProfile] = [:]
 
     private init() {}
 
     // MARK: IDs
 
-    func isBridged(userID: String) -> Bool { profiles[userID] != nil || blockedConnectionIDs[userID] != nil }
+    func isBridged(userID: String) -> Bool {
+        profiles[userID] != nil || globalAuthors[userID] != nil || blockedConnectionIDs[userID] != nil
+    }
+
+    /// An Android person, friend or not, as the views know them.
+    func person(_ userID: String) -> UserProfile? { profiles[userID] ?? globalAuthors[userID] }
     func isBridged(connection: FriendConnection) -> Bool { connections[connection.id] != nil }
 
     /// Supabase user ID → the ID the views use.
@@ -224,10 +232,10 @@ final class SocialBridge {
         do {
             // RLS returns own posts and friends' Friends/Public posts. Own posts are
             // already in CloudKit, so only other people's come from here.
+            // Friends' Global photos too, with their image, as CloudKit friends' are.
             let rows: [ActivityRow] = try await client.from("activities")
-                .select("id, user_id, type, visibility, payload, created_at")
+                .select("id, user_id, type, visibility, payload, created_at, is_global_photo, photo_path")
                 .neq("user_id", value: me.uuidString)
-                .eq("is_global_photo", value: false)
                 .order("created_at", ascending: false)
                 .limit(Constants.Sync.activityFeedLimit)
                 .execute().value
@@ -248,7 +256,11 @@ final class SocialBridge {
                 let author = profiles[row.userID.uuidString]
                 // Only Android friends here: iPhone friends' posts already come from CloudKit.
                 guard let author, let type = ActivityType(rawValue: row.type) else { continue }
-                let payload = (try? JSONDecoder().decode(ActivityPayload.self, from: JSONEncoder().encode(row.payload))) ?? ActivityPayload()
+                var payload = (try? JSONDecoder().decode(ActivityPayload.self, from: JSONEncoder().encode(row.payload))) ?? ActivityPayload()
+                if let path = row.photoPath {
+                    payload.photoURL = Self.photoPrefix + path
+                    payload.hasPhoto = true
+                }
                 let cheering = cheersByActivity[row.id] ?? []
                 snapshot.items.append(ActivityItem(
                     id: row.id,
@@ -261,6 +273,7 @@ final class SocialBridge {
                     cheersUserIDs: cheering,
                     reactionEntries: entries(row.id),
                     isPremium: author.isPremium,
+                    isGlobalPhoto: row.isGlobalPhoto ?? false,
                     visibility: PostVisibility(rawValue: row.visibility) ?? .friends,
                     profileEmoji: author.profileEmoji
                 ))
@@ -287,25 +300,157 @@ final class SocialBridge {
         }
     }
 
-    /// Copies this person's post to Supabase (same ID) so Android friends see it.
-    func mirror(_ activity: ActivityItem) {
+    /// Copies this person's post to Supabase (same ID) so Android friends see it. A
+    /// Global photo goes with its image, so it's on Android's Global feed too.
+    func mirror(_ activity: ActivityItem, photo: UIImage? = nil) {
         guard activity.visibility != .onlyMe else { return }
-        Task {
-            guard let me = await supabase.ensureSession() else { return }
-            var payload = activity.payload
-            payload.photoURL = nil  // CloudKit asset URLs mean nothing on Android.
+        Task { await mirrorNow(activity, photo: photo) }
+    }
+
+    @discardableResult
+    private func mirrorNow(_ activity: ActivityItem, photo: UIImage?) async -> Bool {
+        guard let me = await supabase.ensureSession() else { return false }
+        var payload = activity.payload
+        payload.photoURL = nil  // CloudKit asset URLs mean nothing on Android.
+        var photoPath: String?
+        if activity.isGlobalPhoto, let photo, let data = Self.jpeg(photo) {
+            let path = "\(me.uuidString.lowercased())/\(activity.id.uuidString.lowercased()).jpg"
             do {
-                try await client.from("activities").upsert(NewActivity(
-                    id: activity.id,
-                    userID: me,
-                    type: activity.type.rawValue,
-                    visibility: activity.visibility.rawValue,
-                    payload: payload
-                ), onConflict: "id").execute()
+                try await client.storage.from(Self.photoBucket).upload(
+                    path, data: data, options: FileOptions(contentType: "image/jpeg", upsert: true)
+                )
+                photoPath = path
             } catch {
-                AppLogger.supabase.error("Bridge: mirroring post failed: \(error.localizedDescription)")
+                AppLogger.supabase.error("Bridge: uploading Global photo failed: \(error.localizedDescription)")
             }
         }
+        do {
+            try await client.from("activities").upsert(NewActivity(
+                id: activity.id,
+                userID: me,
+                type: activity.type.rawValue,
+                visibility: activity.visibility.rawValue,
+                payload: payload,
+                isGlobalPhoto: activity.isGlobalPhoto && photoPath != nil,
+                photoPath: photoPath
+            ), onConflict: "id").execute()
+            return true
+        } catch {
+            AppLogger.supabase.error("Bridge: mirroring post failed: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    // MARK: Global photos
+
+    static let photoBucket = "activity-photos"
+    /// What `ActivityPayload.photoURL` holds for a photo stored in Supabase.
+    static let photoPrefix = "sb:"
+
+    private static func jpeg(_ image: UIImage) -> Data? {
+        // Same size and quality as the CloudKit upload, capped so Android isn't pulling 12MP.
+        let maxSide: CGFloat = 1600
+        let scale = min(1, maxSide / max(image.size.width, image.size.height))
+        guard scale < 1 else { return image.jpegData(compressionQuality: 0.6) }
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let resized = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        return resized.jpegData(compressionQuality: 0.6)
+    }
+
+    /// Android people's Global photos, newest first. iPhone people's come from CloudKit.
+    func globalPhotos(limit: Int = 60) async -> [ActivityItem] {
+        guard let me = await supabase.ensureSession() else { return [] }
+        do {
+            let rows: [GlobalPhotoRow] = try await client
+                .rpc("global_photos", params: GlobalPhotosParams(maxRows: limit))
+                .execute().value
+            let android = rows.filter { $0.platform == "android" && $0.userID != me }
+            let ids = android.map(\.id)
+            let cheers = ids.isEmpty ? [] : await loadCheers(ids)
+            let byActivity = Dictionary(grouping: cheers, by: \.activityID)
+            return android.compactMap { row in
+                let uid = row.userID.uuidString
+                if globalAuthors[uid] == nil {
+                    var p = UserProfile(from: UserIdentity(id: row.userID, displayName: row.displayName, friendCode: ""))
+                    p.profileEmoji = row.profileEmoji
+                    p.isPremium = row.isPremium
+                    globalAuthors[uid] = p
+                }
+                var payload = (try? JSONDecoder().decode(ActivityPayload.self, from: JSONEncoder().encode(row.payload))) ?? ActivityPayload()
+                guard payload.drinkType != nil || row.payload.objectValue?["drinkType"] == nil else { return nil }
+                payload.photoURL = Self.photoPrefix + row.photoPath
+                payload.hasPhoto = true
+                let rows = byActivity[row.id] ?? []
+                let cheering = rows.map { local($0.userID, me: me) }
+                return ActivityItem(
+                    id: row.id,
+                    userID: uid,
+                    displayName: row.displayName,
+                    type: .drinkLog,
+                    timestamp: Self.date(row.createdAt),
+                    payload: payload,
+                    cheersCount: cheering.count,
+                    cheersUserIDs: cheering,
+                    reactionEntries: rows.compactMap { c in
+                        guard let r = c.reaction, r != Reaction.cheers.rawValue, Reaction(rawValue: r) != nil else { return nil }
+                        return "\(local(c.userID, me: me))|\(r)"
+                    },
+                    isPremium: row.isPremium,
+                    isGlobalPhoto: true,
+                    visibility: .public,
+                    profileEmoji: row.profileEmoji
+                )
+            }
+        } catch {
+            AppLogger.supabase.error("Bridge: loading Global photos failed: \(error.localizedDescription)")
+            return []
+        }
+    }
+
+    /// A Global poster's full profile if it's public; otherwise just their name and emoji.
+    func globalAuthorProfile(_ userID: String) async -> UserProfile? {
+        guard let fallback = globalAuthors[userID] else { return nil }
+        guard await supabase.ensureSession() != nil,
+              let row: RemoteProfile = try? await client.from("profiles")
+                .select(RemoteProfile.columns).eq("id", value: userID).single()
+                .execute().value else { return fallback }
+        let full = row.userProfile
+        globalAuthors[userID] = full
+        return full
+    }
+
+    /// The image for an `sb:` photo reference.
+    func photo(path: String) async -> UIImage? {
+        guard await supabase.ensureSession() != nil else { return nil }
+        let data = try? await client.storage.from(Self.photoBucket).download(path: path)
+        return data.flatMap(UIImage.init(data:))
+    }
+
+    /// Copies this person's recent Global photos (made before 2.6.1) once, so Android's
+    /// Global feed starts with them. `photo` loads each one's CloudKit image.
+    func backfillGlobalPhotos(_ posts: [ActivityItem], photo: (ActivityItem) async -> UIImage?) async {
+        let key = "bridge.backfilledGlobalPhotos"
+        var done = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+        let cutoff = Date().addingTimeInterval(-30 * 24 * 3600)
+        for post in posts where post.isGlobalPhoto && post.timestamp > cutoff && !done.contains(post.id.uuidString) {
+            guard let image = await photo(post) else { continue }
+            if await mirrorNow(post, photo: image) {
+                done.insert(post.id.uuidString)
+                UserDefaults.standard.set(Array(done), forKey: key)
+            }
+        }
+    }
+
+    /// An iPhone person's Global photo reported on iPhone: CloudKit hides it there, and
+    /// this hides the Supabase copy from Android's feed. Quietly does nothing if it was
+    /// never copied.
+    func reportMirrored(activityID: UUID, reason: String, details: String?) async {
+        guard let me = await supabase.ensureSession() else { return }
+        struct Owner: Decodable { let user_id: UUID }
+        guard let owner: Owner = try? await client.from("activities")
+            .select("user_id").eq("id", value: activityID.uuidString).single()
+            .execute().value, owner.user_id != me else { return }
+        await report(activityID: activityID, reportedUserID: owner.user_id.uuidString, reason: reason, details: details)
     }
 
     func deleteMirrored(drinkEntryID: String) {
@@ -381,6 +526,7 @@ final class SocialBridge {
         friendConnectionIDs = [:]
         connections = [:]
         blockedConnectionIDs = [:]
+        globalAuthors = [:]
     }
 
     // MARK: Helpers
@@ -505,11 +651,15 @@ private struct ActivityRow: Decodable {
     let visibility: String
     let payload: AnyJSON
     let createdAt: String
+    var isGlobalPhoto: Bool?
+    var photoPath: String?
 
     enum CodingKeys: String, CodingKey {
         case id, type, visibility, payload
         case userID = "user_id"
         case createdAt = "created_at"
+        case isGlobalPhoto = "is_global_photo"
+        case photoPath = "photo_path"
     }
 }
 
@@ -519,10 +669,42 @@ private struct NewActivity: Encodable {
     let type: String
     let visibility: String
     let payload: ActivityPayload
+    var isGlobalPhoto = false
+    /// Left out when nil, so re-mirroring a post doesn't drop a photo it already has.
+    var photoPath: String?
 
     enum CodingKeys: String, CodingKey {
         case id, type, visibility, payload
         case userID = "user_id"
+        case isGlobalPhoto = "is_global_photo"
+        case photoPath = "photo_path"
+    }
+}
+
+private struct GlobalPhotosParams: Encodable {
+    let maxRows: Int
+    enum CodingKeys: String, CodingKey { case maxRows = "max_rows" }
+}
+
+private struct GlobalPhotoRow: Decodable {
+    let id: UUID
+    let userID: UUID
+    let payload: AnyJSON
+    let photoPath: String
+    let createdAt: String
+    let displayName: String
+    let profileEmoji: String?
+    let isPremium: Bool
+    let platform: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, payload, platform
+        case userID = "user_id"
+        case photoPath = "photo_path"
+        case createdAt = "created_at"
+        case displayName = "display_name"
+        case profileEmoji = "profile_emoji"
+        case isPremium = "is_premium"
     }
 }
 

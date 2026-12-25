@@ -20,6 +20,7 @@ struct DrinkLoggedSheet: View {
     @EnvironmentObject var deepLinkHandler: DeepLinkHandler
     @EnvironmentObject var notificationService: NotificationService
     @EnvironmentObject var identityService: IdentityService
+    @EnvironmentObject var store: DrinkStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
 
@@ -68,7 +69,7 @@ struct DrinkLoggedSheet: View {
                     )
                     .frame(width: 96, height: 96)
 
-                Image(systemName: "checkmark")
+                Image(systemName: brand.isRegularCoke ? (isConfession ? "megaphone.fill" : "eye.slash") : "checkmark")
                     .font(.system(size: 40, weight: .bold))
                     .foregroundColor(brand.color)
             }
@@ -80,14 +81,27 @@ struct DrinkLoggedSheet: View {
             }
 
             VStack(spacing: 6) {
-                Text("Logged!")
+                Text(isConfession ? RegularCokeShame.confessedTitle : brand.isRegularCoke ? "Logged… quietly" : "Logged!")
                     .font(.title2)
                     .fontWeight(.bold)
                     .foregroundColor(.dietCokeCharcoal)
 
-                Text(celebration.entry.type.displayName)
-                    .font(.subheadline)
-                    .foregroundColor(.dietCokeDarkSilver)
+                if brand.isRegularCoke {
+                    Text(isConfession ? RegularCokeShame.confessedLine : RegularCokeShame.roast(strayNumber: store.strayCount))
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(.dietCokeDarkSilver)
+                        .padding(.horizontal, 24)
+                    Text("Doesn't count toward your streak, stats or the leaderboard.")
+                        .font(.caption)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 24)
+                } else {
+                    Text(celebration.entry.type.displayName)
+                        .font(.subheadline)
+                        .foregroundColor(.dietCokeDarkSilver)
+                }
             }
 
             visibilityStatus
@@ -150,7 +164,9 @@ struct DrinkLoggedSheet: View {
         .onAppear {
             // Right after a log is when both asks make the most sense: there's
             // already a drink on the board and a streak to protect.
-            if identityService.state == .noIdentity && !hasDismissedLeaderboardPrompt {
+            if brand.isRegularCoke {
+                // Not the moment to pitch the leaderboard.
+            } else if identityService.state == .noIdentity && !hasDismissedLeaderboardPrompt {
                 showsLeaderboardPrompt = true
                 suggestedLeaderboardName = leaderboardName
                 TelemetryService.leaderboardPromptShown(source: "drinkLogged")
@@ -343,6 +359,8 @@ struct DrinkLoggedSheet: View {
                 .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
         )
     }
+
+    private var isConfession: Bool { brand.isRegularCoke && celebration.willPostGlobally }
 
     private var visibilityStatus: some View {
         HStack(spacing: 10) {
