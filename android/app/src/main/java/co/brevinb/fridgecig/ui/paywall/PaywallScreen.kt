@@ -25,6 +25,11 @@ import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -84,7 +89,7 @@ fun PaywallScreen(state: UiState, vm: AppViewModel, onDismiss: () -> Unit) {
                 if (state.isPremium) {
                     Text("You're Pro 🎉", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    Text("Themes are unlocked and you get 3 streak freezes every month. Thanks for supporting FridgeCig.",
+                    Text("Spending, Deeper Stats, Monthly Recaps, the Ally Map, themes and card styles are unlocked, and you get 3 streak freezes every month. Thanks for supporting FridgeCig.",
                         textAlign = TextAlign.Center)
                     return@Column
                 }
@@ -103,11 +108,19 @@ fun PaywallScreen(state: UiState, vm: AppViewModel, onDismiss: () -> Unit) {
                 Text(heroMessage(state), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(24.dp))
 
-                Feature(Icons.Filled.Palette, "Premium Themes", "Midnight, Neon, Forest & Sunset. Make the app yours.",
-                    listOf(Color(0xFFAF52DE), Color(0xFFFF2D55)))
-                Spacer(Modifier.height(12.dp))
-                Feature(Icons.Filled.AcUnit, "Streak Freezes", "3 per month. Auto-activates when you miss a day.",
-                    listOf(Color(0xFF32ADE6), Color(0xFF007AFF)))
+                // Only what Android actually has. Copy matches iOS ProFeature.
+                listOf(
+                    Triple(Icons.Filled.AttachMoney, "Spending Tracker", "See what your habit costs: by week, month, year and drink.") to listOf(Color(0xFF34C759), Color(0xFF248A3D)),
+                    Triple(Icons.Filled.Insights, "Deeper Stats", "Year heat map, your peak hours and days, monthly trends and caffeine.") to listOf(Color(0xFF5856D6), Color(0xFF007AFF)),
+                    Triple(Icons.Filled.CalendarMonth, "Monthly Recaps", "A shareable recap card for every month.") to listOf(Color(0xFFFF9500), Color(0xFFFF2D55)),
+                    Triple(Icons.Filled.Map, "Ally Map", "Filter the guide map to just allies or imposters, browse any city before a trip, and see every place you've reported.") to listOf(Color(0xFF30B0C7), Color(0xFF34C759)),
+                    Triple(Icons.Filled.Palette, "Premium Themes", "Midnight, Neon, Forest and Sunset. Make the app yours.") to listOf(Color(0xFFAF52DE), Color(0xFFFF2D55)),
+                    Triple(Icons.Filled.AutoAwesome, "Share Card Styles", "More looks for the drinks, weeks and badges you share.") to listOf(Color(0xFFFF2D55), Color(0xFFAF52DE)),
+                    Triple(Icons.Filled.AcUnit, "Streak Freezes", "3 a month. They kick in on their own when you miss a day.") to listOf(Color(0xFF32ADE6), Color(0xFF007AFF)),
+                ).forEachIndexed { i, (f, colors) ->
+                    if (i > 0) Spacer(Modifier.height(12.dp))
+                    Feature(f.first, f.second, f.third, colors)
+                }
                 Spacer(Modifier.height(24.dp))
 
                 if (!vm.purchases.isAvailable) {

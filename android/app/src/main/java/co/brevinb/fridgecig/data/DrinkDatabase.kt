@@ -11,6 +11,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import co.brevinb.fridgecig.model.BeverageBrand
 import co.brevinb.fridgecig.model.DrinkEntry
 import co.brevinb.fridgecig.model.DrinkRating
@@ -36,6 +38,8 @@ data class DrinkEntryEntity(
     val photoFilename: String?,
     val stateCode: String?,
     val createdAtMs: Long,
+    val price: Double? = null,
+    val placeName: String? = null,
 ) {
     /** Null if the drink type is unknown (written by a newer build). */
     fun toModel(): DrinkEntry? {
@@ -51,6 +55,8 @@ data class DrinkEntryEntity(
             rating = DrinkRating.fromValue(rating),
             photoFilename = photoFilename,
             stateCode = stateCode,
+            price = price,
+            placeName = placeName,
             createdAt = Instant.ofEpochMilli(createdAtMs),
         )
     }
@@ -68,6 +74,8 @@ data class DrinkEntryEntity(
             photoFilename = e.photoFilename,
             stateCode = e.stateCode,
             createdAtMs = e.createdAt.toEpochMilli(),
+            price = e.price,
+            placeName = e.placeName,
         )
     }
 }
@@ -99,12 +107,22 @@ interface DrinkEntryDao {
     suspend fun deleteAll()
 }
 
-@Database(entities = [DrinkEntryEntity::class], version = 1, exportSchema = true)
+@Database(entities = [DrinkEntryEntity::class], version = 2, exportSchema = true)
 abstract class DrinkDatabase : RoomDatabase() {
     abstract fun drinkEntryDao(): DrinkEntryDao
 
     companion object {
+        /** 1.3: price and where-from on each drink. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE drink_entries ADD COLUMN price REAL")
+                db.execSQL("ALTER TABLE drink_entries ADD COLUMN placeName TEXT")
+            }
+        }
+
         fun create(context: Context): DrinkDatabase =
-            Room.databaseBuilder(context, DrinkDatabase::class.java, "fridgecig.db").build()
+            Room.databaseBuilder(context, DrinkDatabase::class.java, "fridgecig.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

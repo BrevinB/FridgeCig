@@ -1,5 +1,7 @@
 package co.brevinb.fridgecig.ui.history
 
+import androidx.compose.material.icons.filled.Share
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,12 +42,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun HistoryScreen(state: UiState, vm: AppViewModel) {
+fun HistoryScreen(state: UiState, vm: AppViewModel, onShowPaywall: () -> Unit = {}) {
     var editing by remember { mutableStateOf<DrinkEntry?>(null) }
-    val byDay = state.entries.groupBy { it.day() }.toSortedMap(compareByDescending { it })
+    val byDay = state.allEntries.groupBy { it.day() }.toSortedMap(compareByDescending { it })
     val today = LocalDate.now()
 
-    if (state.entries.isEmpty()) {
+    if (state.allEntries.isEmpty()) {
         Text("No drinks yet. Everything you log shows up here.", Modifier.padding(24.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
@@ -61,7 +63,8 @@ fun HistoryScreen(state: UiState, vm: AppViewModel) {
                         else -> DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(day)
                     }
                     Text(label, Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                    Text("${entries.size} · ${Volume.day(entries.totalOunces(), state.metric)}",
+                    val counted = entries.filter { it.brand.countsTowardStats }
+                    Text("${counted.size} · ${Volume.day(counted.totalOunces(), state.metric)}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
                 entries.forEachIndexed { i, e ->
@@ -72,23 +75,65 @@ fun HistoryScreen(state: UiState, vm: AppViewModel) {
         }
     }
 
-    editing?.let { e ->
-        EditEntryDialog(e, state.metric, onDismiss = { editing = null }, onSave = { vm.update(it); editing = null },
-            onDelete = { vm.delete(e); editing = null })
+    editing?.let { e -> EntryEditor(state, vm, e, onClose = { editing = null }, onShowPaywall = onShowPaywall) }
+}
+
+/** Edit a drink, or share it as a card. Used by History and Today. */
+@Composable
+fun EntryEditor(state: UiState, vm: AppViewModel, entry: DrinkEntry, onClose: () -> Unit, onShowPaywall: () -> Unit) {
+    var sharing by remember { mutableStateOf(false) }
+    if (sharing) {
+        co.brevinb.fridgecig.ui.share.ShareCardDialog(
+            title = "Share Drink",
+            fileName = "fridgecig-drink-${entry.id.take(8)}",
+            caption = co.brevinb.fridgecig.ui.share.Sharing.caption(
+                if (entry.brand.isRegularCoke) "I strayed. A Regular Coke. Tracked with FridgeCig."
+                else "${entry.type.displayName} ${entry.brand.shortName}, tracked with FridgeCig."),
+            isPremium = state.isPremium,
+            onShowPaywall = onShowPaywall,
+            onDismiss = { sharing = false; onClose() },
+        ) { style ->
+            co.brevinb.fridgecig.ui.share.DrinkCard(entry, entry.photoFilename?.let(vm::photoFile), state.streak, state.metric, style)
+        }
+        return
     }
+    EditEntryDialog(
+        entry, state.metric, isPremium = state.isPremium,
+        onDismiss = onClose, onSave = { vm.update(it); onClose() },
+        onDelete = { vm.delete(entry); onClose() },
+        onShare = { sharing = true },
+    )
 }
 
 /** Edit note, rating and size, or delete. Matches iOS: type and time stay as logged. */
 @Composable
-fun EditEntryDialog(entry: DrinkEntry, metric: Boolean, onDismiss: () -> Unit, onSave: (DrinkEntry) -> Unit, onDelete: () -> Unit) {
+fun EditEntryDialog(
+    entry: DrinkEntry,
+    metric: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (DrinkEntry) -> Unit,
+    onDelete: () -> Unit,
+    isPremium: Boolean = false,
+    onShare: (() -> Unit)? = null,
+) {
     var note by remember { mutableStateOf(entry.note.orEmpty()) }
+    var priceText by remember { mutableStateOf(entry.price?.let { String.format(java.util.Locale.getDefault(), "%.2f", it) }.orEmpty()) }
     var rating by remember { mutableStateOf(entry.rating) }
     var size by remember { mutableStateOf(Volume.inputText(entry.ounces, metric)) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(entry.type.displayName) },
+        title = {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(entry.type.displayName, Modifier.weight(1f))
+                if (onShare != null) {
+                    androidx.compose.material3.IconButton(onClick = onShare) {
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Share, "Share drink")
+                    }
+                }
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(note, { note = it.take(140) }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
@@ -106,13 +151,24 @@ fun EditEntryDialog(entry: DrinkEntry, metric: Boolean, onDismiss: () -> Unit, o
                     }
                 }
                 rating?.let { Text(it.displayName, color = Color(it.color), fontWeight = FontWeight.SemiBold) }
+                // Spending is Pro, so per-drink prices are too.
+                if (isPremium) {
+                    OutlinedTextField(
+                        priceText, { priceText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(7) },
+                        label = { Text("Price") }, placeholder = { Text("Uses your default") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                entry.placeName?.let { Text("From $it", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val oz = Volume.ouncesFromInput(size, metric)?.coerceIn(1.0, 128.0)
                 val custom = oz?.takeIf { kotlin.math.abs(it - entry.type.ounces) > 0.05 }
-                onSave(entry.copy(note = note.trim().ifEmpty { null }, rating = rating, customOunces = custom))
+                val price = if (isPremium) co.brevinb.fridgecig.logic.Pricing.parse(priceText) else entry.price
+                onSave(entry.copy(note = note.trim().ifEmpty { null }, rating = rating, customOunces = custom, price = price))
             }) { Text("Save") }
         },
         dismissButton = {

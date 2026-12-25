@@ -35,6 +35,8 @@ data class Settings(
     val reminderMinuteOfDay: Int = 19 * 60,
     val upsellDrinkTriggerShown: Boolean = false,
     val lastUpsellDay: String? = null,
+    /** Default price per drink type (iOS raw value -> amount), for Spending. */
+    val prices: Map<String, Double> = emptyMap(),
 ) {
     val usesMetric: Boolean get() = volumeUnit.usesMetric()
     val canShowUpsellToday: Boolean get() = lastUpsellDay != LocalDate.now().toString()
@@ -57,6 +59,7 @@ class SettingsRepository(private val context: Context) {
         val unlockedBadges = stringPreferencesKey("UnlockedBadges")
         val stateCans = stringPreferencesKey("StateCanRecords")
         val launchCount = longPreferencesKey("appLaunchCount")
+        val prices = stringPreferencesKey("drinkTypePrices")
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -74,6 +77,7 @@ class SettingsRepository(private val context: Context) {
             reminderMinuteOfDay = p[Keys.reminderMinute] ?: (19 * 60),
             upsellDrinkTriggerShown = p[Keys.upsellDrinkShown] ?: false,
             lastUpsellDay = p[Keys.lastUpsellDay],
+            prices = p[Keys.prices]?.let { runCatching { json.decodeFromString<Map<String, Double>>(it) }.getOrNull() } ?: emptyMap(),
         )
     }
 
@@ -158,6 +162,16 @@ class SettingsRepository(private val context: Context) {
                 ?: emptyMap()
             p[Keys.stateCans] = json.encodeToString(current + (code to transform(current[code])))
         }
+    }
+
+    // Default price per drink type (iOS raw value -> amount), for Spending.
+
+    val prices: Flow<Map<String, Double>> = store.data.map { p ->
+        p[Keys.prices]?.let { runCatching { json.decodeFromString<Map<String, Double>>(it) }.getOrNull() } ?: emptyMap()
+    }
+
+    suspend fun setPrices(prices: Map<String, Double>) = store.edit {
+        it[Keys.prices] = json.encodeToString(prices.filterValues { v -> v > 0 })
     }
 
     suspend fun clearAll() = store.edit { it.clear() }

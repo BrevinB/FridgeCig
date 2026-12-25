@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig
 
+import co.brevinb.fridgecig.model.BadgeDefinitions
 import android.content.Context
 import co.brevinb.fridgecig.data.DrinkDatabase
 import co.brevinb.fridgecig.data.DrinkRepository
@@ -29,6 +30,7 @@ class AppContainer(context: Context) {
     val reminders = StreakReminders(appContext)
     val purchases = PurchaseService(appContext)
     val social = SocialService(appContext, scope)
+    val guide = co.brevinb.fridgecig.guide.GuideService(social)
 
     val drinks: DrinkRepository = DrinkRepository(
         dao = database.drinkEntryDao(),
@@ -44,7 +46,7 @@ class AppContainer(context: Context) {
     )
 
     init {
-        scope.launch { drinks.badgeUnlocks.collect { social.postBadge(it) } }
+        scope.launch { drinks.badgeUnlocks.collect { if (!it.isSecret) social.postBadge(it) } }
         scope.launch { social.friends.collect { if (it.isNotEmpty()) drinks.checkFriendBadges(it.size) } }
     }
 
@@ -61,7 +63,7 @@ class AppContainer(context: Context) {
             monthOunces = stats.monthOunces,
             allTimeCount = stats.allTimeCount,
             allTimeOunces = stats.allTimeOunces,
-            badgeIds = settings.unlockedBadges.first().keys.sorted(),
+            badgeIds = settings.unlockedBadges.first().keys.filter { it != BadgeDefinitions.RELAPSE_ID }.sorted(),
         )
     }
 }

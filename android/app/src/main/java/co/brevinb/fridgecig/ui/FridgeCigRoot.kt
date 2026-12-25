@@ -73,6 +73,23 @@ fun FridgeCigRoot(vm: AppViewModel = viewModel()) {
         val badgeQueue = remember { mutableStateListOf<Badge>() }
 
         LaunchedEffect(Unit) { vm.badgeUnlocks.collect { badgeQueue += it } }
+        val link by DeepLinks.pending.collectAsStateWithLifecycle()
+        LaunchedEffect(link, state.settings.hasCompletedOnboarding) {
+            if (!state.settings.hasCompletedOnboarding) return@LaunchedEffect
+            when (link) {
+                null -> Unit
+                DeepLinks.Target.ADD_DRINK -> { showAdd = true; DeepLinks.pending.value = null }
+                DeepLinks.Target.STATS -> { tab = RootTab.STATS; DeepLinks.pending.value = null }
+                DeepLinks.Target.BADGES -> { tab = RootTab.BADGES; DeepLinks.pending.value = null }
+                DeepLinks.Target.PAYWALL -> { showPaywall = true; DeepLinks.pending.value = null }
+                DeepLinks.Target.SOCIAL -> { tab = RootTab.SOCIAL; DeepLinks.pending.value = null }
+                // More opens these itself, then clears the link.
+                DeepLinks.Target.STATE_CANS, DeepLinks.Target.GUIDE -> tab = RootTab.MORE
+            }
+        }
+        var strayRoast by remember { mutableStateOf<String?>(null) }
+        var sharingBadge by remember { mutableStateOf<Badge?>(null) }
+        LaunchedEffect(Unit) { vm.strayRoasts.collect { strayRoast = it } }
 
         if (!state.settings.hasCompletedOnboarding) {
             OnboardingScreen(onFinish = { brand, firstType ->
@@ -102,8 +119,8 @@ fun FridgeCigRoot(vm: AppViewModel = viewModel()) {
                     when (tab) {
                         RootTab.TODAY -> HomeScreen(state, vm, onAdd = { showAdd = true }, onShowPaywall = { showPaywall = true })
                         RootTab.SOCIAL -> SocialScreen(state)
-                        RootTab.BADGES -> BadgesScreen(state)
-                        RootTab.STATS -> StatsScreen(state)
+                        RootTab.BADGES -> BadgesScreen(state, onShowPaywall = { showPaywall = true })
+                        RootTab.STATS -> StatsScreen(state, vm, onShowPaywall = { showPaywall = true })
                         RootTab.MORE -> MoreTab(state, vm, onShowPaywall = { showPaywall = true })
                     }
                 }
@@ -119,6 +136,17 @@ fun FridgeCigRoot(vm: AppViewModel = viewModel()) {
             )
         }
 
+        strayRoast?.let { roast ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { strayRoast = null },
+                title = { Text(if (roast == co.brevinb.fridgecig.logic.RegularCokeShame.CONFESSED_LINE) "Confessed!" else "Logged… quietly") },
+                text = { Text("$roast\n\n${co.brevinb.fridgecig.logic.RegularCokeShame.DOESNT_COUNT}") },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { strayRoast = null }) { Text("I know what I did") } },
+            )
+        }
+
+        sharingBadge?.let { b -> co.brevinb.fridgecig.ui.badges.BadgeShare(state, b, { showPaywall = true }) { sharingBadge = null } }
+
         if (showPaywall) {
             PaywallScreen(state, vm, onDismiss = { showPaywall = false })
         }
@@ -131,7 +159,11 @@ fun FridgeCigRoot(vm: AppViewModel = viewModel()) {
                     .clickable { if (badgeQueue.isNotEmpty()) badgeQueue.removeAt(0) },
                 contentAlignment = Alignment.Center,
             ) {
-                current?.let { BadgeUnlockedCard(it, state.brand, state.metric) { if (badgeQueue.isNotEmpty()) badgeQueue.removeAt(0) } }
+                current?.let {
+                    BadgeUnlockedCard(it, state.brand, state.metric, onShare = { sharingBadge = it; if (badgeQueue.isNotEmpty()) badgeQueue.removeAt(0) }) {
+                        if (badgeQueue.isNotEmpty()) badgeQueue.removeAt(0)
+                    }
+                }
             }
         }
     }

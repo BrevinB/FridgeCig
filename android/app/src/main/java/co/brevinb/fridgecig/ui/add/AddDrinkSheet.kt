@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Schedule
@@ -53,6 +55,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,14 +66,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import co.brevinb.fridgecig.data.NewDrink
 import co.brevinb.fridgecig.logic.EntryValidator
 import co.brevinb.fridgecig.model.BeverageBrand
+import co.brevinb.fridgecig.logic.RegularCokeShame
 import co.brevinb.fridgecig.model.DrinkCategory
 import co.brevinb.fridgecig.model.DrinkRating
 import co.brevinb.fridgecig.model.DrinkType
@@ -116,6 +125,16 @@ fun AddDrinkSheet(state: UiState, vm: AppViewModel, initialType: DrinkType?, onD
     var showTimePicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<EntryValidator.Result?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var confirmStray by remember { mutableStateOf(false) }
+    var priceText by remember { mutableStateOf("") }
+    var place by remember { mutableStateOf<co.brevinb.fridgecig.guide.GuideCandidate?>(null) }
+    var verifyPlace by remember { mutableStateOf(false) }
+
+    // Regular Coke is private unless they choose to confess, each time.
+    var confess by remember(brand, photo == null) { mutableStateOf(false) }
+    val socialProfile by co.brevinb.fridgecig.FridgeCigApp.instance.container.social.profile.collectAsState()
+    val canConfess = brand.isRegularCoke && photo != null &&
+        socialProfile?.let { it.shareDrinks && it.sharePhotosGlobally } == true
 
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) photo = uri }
     val brandColor = brand.composeColor()
@@ -131,13 +150,51 @@ fun AddDrinkSheet(state: UiState, vm: AppViewModel, initialType: DrinkType?, onD
             Column {
                 SectionHeader("Brand")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BeverageBrand.entries.forEach { b ->
+                    BeverageBrand.loyal.forEach { b ->
                         FilterChip(
                             selected = brand == b,
                             onClick = { brand = b },
                             label = { Text(b.raw) },
                             leadingIcon = { Icon(painterResource(b.iconRes), null, Modifier.size(18.dp), tint = b.composeColor()) },
                         )
+                    }
+                }
+                // Regular Coke is easy to find, but never one of the real choices above.
+                if (brand.isRegularCoke) {
+                    Row(
+                        Modifier.padding(top = 10.dp).fillMaxWidth()
+                            .background(brand.composeColor().copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(brand.iconRes), null, Modifier.size(20.dp), tint = brand.composeColor())
+                        Text(RegularCokeShame.PICKER_LINE, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+                        TextButton(onClick = { brand = state.brand }) { Text("Undo") }
+                    }
+                } else {
+                    val regular = BeverageBrand.REGULAR_COKE
+                    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        Modifier.padding(top = 10.dp).fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(regular.composeColor().copy(alpha = 0.15f))
+                            .clickable(role = Role.Button) { confirmStray = true }
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(regular.iconRes), null, Modifier.size(20.dp), tint = muted)
+                        Text(
+                            buildAnnotatedString {
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(regular.raw) }
+                                append(" · ")
+                                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(RegularCokeShame.PICKER_TEASER) }
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = muted,
+                            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                        )
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = muted)
                     }
                 }
             }
@@ -205,6 +262,32 @@ fun AddDrinkSheet(state: UiState, vm: AppViewModel, initialType: DrinkType?, onD
                 }
             }
 
+            // Price (Pro: Spending). Left empty, the drink costs its type's default.
+            if (state.isPremium) {
+                Column {
+                    SectionHeader("Price")
+                    val default = state.settings.prices[type.raw]
+                    OutlinedTextField(
+                        value = priceText,
+                        onValueChange = { priceText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(7) },
+                        placeholder = { Text(default?.let { "${co.brevinb.fridgecig.logic.Pricing.format(it)} (your default)" } ?: "Optional") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text("Only if this one cost something different. Set default prices in Stats → Spending.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            // Where from? Fountain and restaurant drinks only, like iOS.
+            if (category.isRestaurant) {
+                co.brevinb.fridgecig.ui.guide.WhereFromSection(type, brand, isNow = time == null, selected = place, verify = verifyPlace) { p, v ->
+                    place = p
+                    verifyPlace = v
+                }
+            }
+
             // Rating
             Column {
                 SectionHeader("Rating")
@@ -251,6 +334,17 @@ fun AddDrinkSheet(state: UiState, vm: AppViewModel, initialType: DrinkType?, onD
                 ) { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             }
 
+            if (canConfess) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(RegularCokeShame.CONFESS_TOGGLE, fontWeight = FontWeight.SemiBold)
+                        Text(if (confess) RegularCokeShame.CONFESS_CAPTION else RegularCokeShame.PRIVATE_CAPTION,
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = confess, onCheckedChange = { confess = it })
+                }
+            }
+
             Button(
                 onClick = {
                     val custom = if (useCustomSize) Volume.ouncesFromInput(customText, state.metric) else null
@@ -265,9 +359,19 @@ fun AddDrinkSheet(state: UiState, vm: AppViewModel, initialType: DrinkType?, onD
                                 type = type, brand = brand, note = note, specialEdition = edition,
                                 customOunces = custom, rating = rating, photo = photo, stateCode = stateCode,
                                 timestamp = resolveTime(time),
+                                price = co.brevinb.fridgecig.logic.Pricing.parse(priceText),
+                                placeName = place?.takeIf { category.isRestaurant }?.name,
                             ),
+                            confess = confess && canConfess,
                         )
                         saving = false
+                        val verified = place
+                        if (result.isValid && verifyPlace && verified != null && brand == BeverageBrand.DIET_COKE && category.isRestaurant) {
+                            // Fire and forget: a failed verify shouldn't block the log.
+                            co.brevinb.fridgecig.FridgeCigApp.instance.container.scope.launch {
+                                runCatching { co.brevinb.fridgecig.FridgeCigApp.instance.container.guide.submitReport(verified, co.brevinb.fridgecig.guide.DietPour.DIET_COKE) }
+                            }
+                        }
                         if (result.isValid) {
                             sheetState.hide()
                             onDismiss()
@@ -281,6 +385,16 @@ fun AddDrinkSheet(state: UiState, vm: AppViewModel, initialType: DrinkType?, onD
             ) { Text("Log ${type.shortName} ${brand.shortName}", fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(8.dp))
         }
+    }
+
+    if (confirmStray) {
+        AlertDialog(
+            onDismissRequest = { confirmStray = false },
+            title = { Text("Regular Coke? Really?") },
+            text = { Text("We'll log it, but it won't count toward your streak, stats, badges or the leaderboard.") },
+            confirmButton = { TextButton(onClick = { brand = BeverageBrand.REGULAR_COKE; confirmStray = false }) { Text("Yes, I strayed") } },
+            dismissButton = { TextButton(onClick = { confirmStray = false }) { Text("Never mind, I'm loyal") } },
+        )
     }
 
     if (showTimePicker) {

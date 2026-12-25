@@ -26,6 +26,9 @@ data class ProfileRow(
     @SerialName("stats_updated_at") val statsUpdatedAt: String = Instant.now().toString(),
     @SerialName("earned_badge_ids") val earnedBadgeIds: List<String> = emptyList(),
     @SerialName("profile_emoji") val profileEmoji: String? = null,
+    @SerialName("share_photos_globally") val sharePhotosGlobally: Boolean = false,
+    val username: String? = null,
+    @SerialName("profile_photo_path") val profilePhotoPath: String? = null,
 )
 
 /** A profile as other people see it. */
@@ -45,6 +48,8 @@ data class PublicProfile(
     @SerialName("all_time_ounces") val allTimeOunces: Double = 0.0,
     @SerialName("earned_badge_ids") val earnedBadgeIds: List<String> = emptyList(),
     @SerialName("is_premium") val isPremium: Boolean = false,
+    val username: String? = null,
+    @SerialName("profile_photo_path") val profilePhotoPath: String? = null,
 ) {
     val isIPhone: Boolean get() = platform == "ios"
 }
@@ -75,6 +80,7 @@ data class BlockedUser(val connectionId: String, val userId: String, val display
 data class ActivityAuthor(
     @SerialName("display_name") val displayName: String,
     @SerialName("profile_emoji") val profileEmoji: String? = null,
+    @SerialName("profile_photo_path") val profilePhotoPath: String? = null,
     @SerialName("is_premium") val isPremium: Boolean = false,
 )
 
@@ -88,6 +94,21 @@ data class ActivityRow(
     @SerialName("created_at") val createdAt: String,
     /** Embedded via the user_id foreign key; null if the author's profile isn't visible. */
     val profiles: ActivityAuthor? = null,
+    @SerialName("photo_path") val photoPath: String? = null,
+)
+
+/** A row from `global_photos()`: a Global photo with its poster's name and emoji. */
+@Serializable
+data class GlobalPhotoRow(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    val payload: JsonObject = JsonObject(emptyMap()),
+    @SerialName("photo_path") val photoPath: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("display_name") val displayName: String,
+    @SerialName("profile_emoji") val profileEmoji: String? = null,
+    @SerialName("is_premium") val isPremium: Boolean = false,
+    val platform: String = "android",
 )
 
 @Serializable
@@ -96,6 +117,9 @@ data class NewActivity(
     val type: String,
     val visibility: String,
     val payload: JsonObject,
+    val id: String = java.util.UUID.randomUUID().toString(),
+    @SerialName("is_global_photo") val isGlobalPhoto: Boolean = false,
+    @SerialName("photo_path") val photoPath: String? = null,
 )
 
 @Serializable
@@ -158,6 +182,8 @@ data class FeedItem(
     val authorName: String,
     val authorEmoji: String?,
     val type: String,
+    /** In the public profile-photos bucket. */
+    val authorPhotoPath: String? = null,
     val payload: JsonObject,
     val createdAt: Instant,
     /** Who reacted with what, and when (from the server). */
@@ -165,6 +191,9 @@ data class FeedItem(
     val reactionDates: Map<String, Instant>,
     val myReaction: Reaction?,
     val isMine: Boolean,
+    /** In the activity-photos bucket; set on Global photos. */
+    val photoPath: String? = null,
+    val isGlobalPhoto: Boolean = false,
 ) {
     val cheers: Int get() = reactions.size
 
@@ -185,6 +214,8 @@ data class InboxEntry(
     val postTitle: String?,
     val date: Instant,
     val unread: Boolean,
+    /** The post they reacted to. */
+    val post: FeedItem? = null,
 )
 
 /** Matches the iOS `friends_leaderboard(period)` periods. */

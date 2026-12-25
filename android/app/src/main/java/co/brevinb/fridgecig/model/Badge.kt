@@ -14,6 +14,9 @@ data class Badge(
 ) {
     val isUnlocked: Boolean get() = unlockedAt != null
 
+    /** Secret badges stay out of the locked list and the totals, and never post to the feed. */
+    val isSecret: Boolean get() = id == BadgeDefinitions.RELAPSE_ID
+
     /** Fills `{drink}` / `{drinks}` with the brand's short name, and shows volume goals in the person's unit. */
     fun description(brand: BeverageBrand, metric: Boolean): String {
         var text = description
@@ -43,6 +46,8 @@ enum class BadgeRarity(val color: Long) {
 }
 
 object BadgeDefinitions {
+    const val RELAPSE_ID = "the_relapse"
+
     private fun b(id: String, type: BadgeType, title: String, description: String, icon: String, rarity: BadgeRarity) =
         Badge(id, type, title, description, icon, rarity)
 
@@ -152,6 +157,8 @@ object BadgeDefinitions {
         // America 250 state can collection
         b("state_cans_half", BadgeType.LIFESTYLE, "Coast to Coast", "Collect 26 of the 52 America 250 state cans.", "map.fill", BadgeRarity.EPIC),
         b("state_cans_all", BadgeType.LIFESTYLE, "Sea to Shining Sea", "Collect all 52 America 250 state cans.", "flag.checkered", BadgeRarity.LEGENDARY),
+        // Secret: only shows up once earned.
+        b(RELAPSE_ID, BadgeType.LIFESTYLE, "The Relapse", "Logged a Regular Coke. We're not mad, just disappointed.", "eye.slash.fill", BadgeRarity.COMMON),
     )
 
     val all: List<Badge> by lazy { milestones + streaks + volume + variety + specialEditions + lifestyle }

@@ -71,7 +71,7 @@ fun OnboardingScreen(onFinish: (BeverageBrand, DrinkType?) -> Unit) {
                 Text("Track every can. Build streaks, earn badges, and see your habit in numbers.",
                     textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("What's your drink?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                BeverageBrand.entries.forEach { b ->
+                BeverageBrand.loyal.forEach { b ->
                     Choice(selected = brand == b, color = b.composeColor(), onClick = { brand = b }) {
                         Icon(painterResource(b.iconRes), null, Modifier.size(32.dp), tint = b.composeColor())
                         Spacer(Modifier.width(12.dp))

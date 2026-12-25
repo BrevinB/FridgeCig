@@ -31,6 +31,8 @@ data class NewDrink(
     val rating: DrinkRating? = null,
     val photo: Uri? = null,
     val stateCode: String? = null,
+    val price: Double? = null,
+    val placeName: String? = null,
 )
 
 /**
@@ -43,17 +45,26 @@ class DrinkRepository(
     private val photos: PhotoStorage,
     private val onEntriesChanged: suspend () -> Unit,
 ) {
-    val entries: Flow<List<DrinkEntry>> = dao.observeAll().map { rows -> rows.mapNotNull { it.toModel() } }
+    /** Every drink, Regular Coke included: for History and Today's list. */
+    val allEntries: Flow<List<DrinkEntry>> = dao.observeAll().map { rows -> rows.mapNotNull { it.toModel() } }
+
+    /** Drinks that count. Regular Coke never touches stats, streaks, badges or the leaderboard. */
+    val entries: Flow<List<DrinkEntry>> = allEntries.map { all -> all.filter { it.brand.countsTowardStats } }
 
     private val _badgeUnlocks = MutableSharedFlow<Badge>(extraBufferCapacity = 16)
     /** Badges unlocked by the person's latest action, for the celebration toast. */
     val badgeUnlocks: SharedFlow<Badge> = _badgeUnlocks
 
-    suspend fun snapshot(): List<DrinkEntry> = dao.getAll().mapNotNull { it.toModel() }
+    suspend fun allSnapshot(): List<DrinkEntry> = dao.getAll().mapNotNull { it.toModel() }
+
+    /** Counted drinks only (no Regular Coke). */
+    suspend fun snapshot(): List<DrinkEntry> = allSnapshot().filter { it.brand.countsTowardStats }
 
     /** Validates and logs a drink. Returns the validation result; the entry is saved only when valid. */
+    fun photoFile(filename: String) = photos.file(filename)
+
     suspend fun addDrink(drink: NewDrink, now: Instant = Instant.now()): Pair<EntryValidator.Result, DrinkEntry?> {
-        val existing = snapshot()
+        val existing = allSnapshot()
         val metric = settings.current().usesMetric
         val result = EntryValidator.validateNewEntry(drink.type, drink.customOunces, existing, metric, drink.timestamp, now)
         if (!result.isValid) return result to null
@@ -70,6 +81,8 @@ class DrinkRepository(
             rating = drink.rating,
             photoFilename = photoName,
             stateCode = stateCode,
+            price = drink.price?.takeIf { it > 0 },
+            placeName = drink.placeName?.trim()?.takeIf { it.isNotEmpty() },
             createdAt = now,
         )
         dao.insert(DrinkEntryEntity.from(entry))
@@ -131,7 +144,8 @@ class DrinkRepository(
         val s = settings.current()
         val streak = Streaks.streakDays(all, s.usedFreezeDates)
         val stateCount = settings.stateCans.first().values.count { it.isCollected }
-        val earned = BadgeEngine.earnedBadgeIds(all, streak, stateCount)
+        val earned = BadgeEngine.earnedBadgeIds(all, streak, stateCount) +
+            if (allSnapshot().any { it.brand.isRegularCoke }) setOf(BadgeDefinitions.RELAPSE_ID) else emptySet()
         val newly = settings.unlockBadges(earned)
         newly.mapNotNull { BadgeDefinitions.byId[it] }.forEach { _badgeUnlocks.tryEmit(it) }
     }

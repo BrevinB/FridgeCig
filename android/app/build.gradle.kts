@@ -105,6 +105,7 @@ dependencies {
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.functions)
+    implementation(libs.supabase.storage)
     implementation(libs.ktor.client.okhttp)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
@@ -118,6 +119,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.revenuecat)
+    implementation(libs.maplibre)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
