@@ -1,5 +1,10 @@
 package co.brevinb.fridgecig.ui.stats
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,8 +45,35 @@ import co.brevinb.fridgecig.ui.theme.FcColors
 import java.time.format.TextStyle
 import java.util.Locale
 
+private enum class StatsPage(val title: String) { INSIGHTS("Deeper Stats"), RECAPS("Monthly Recaps") }
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(state: UiState) {
+fun StatsScreen(state: UiState, vm: co.brevinb.fridgecig.ui.AppViewModel, onShowPaywall: () -> Unit) {
+    var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<StatsPage?>(null) }
+    androidx.activity.compose.BackHandler(enabled = page != null) { page = null }
+    page?.let { p ->
+        Column(Modifier.fillMaxSize()) {
+            androidx.compose.material3.TopAppBar(
+                title = { Text(p.title) },
+                navigationIcon = {
+                    androidx.compose.material3.IconButton(onClick = { page = null }) {
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    }
+                },
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                windowInsets = androidx.compose.foundation.layout.WindowInsets(0),
+            )
+            when (p) {
+                StatsPage.INSIGHTS -> co.brevinb.fridgecig.ui.pro.InsightsScreen(state.entries)
+                StatsPage.RECAPS -> co.brevinb.fridgecig.ui.pro.MonthlyRecapsScreen(state, onShowPaywall)
+            }
+        }
+        return
+    }
+    var sharingWeek by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (sharingWeek) co.brevinb.fridgecig.ui.pro.WeekRecapShare(state, onShowPaywall) { sharingWeek = false }
+
     val s = state.stats
     val primary = MaterialTheme.colorScheme.primary
     Column(
@@ -69,6 +101,16 @@ fun StatsScreen(state: UiState) {
             StatTile("${s.weekCount}", "This week", Modifier.weight(1f))
             StatTile("${s.monthCount}", "This month", Modifier.weight(1f))
         }
+        if (s.weekCount > 0) {
+            androidx.compose.material3.OutlinedButton(onClick = { sharingWeek = true }, modifier = Modifier.fillMaxWidth()) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Share, null)
+                Text("  Share my week")
+            }
+        }
+
+        co.brevinb.fridgecig.ui.pro.SpendingSection(state, vm, onShowPaywall)
+        co.brevinb.fridgecig.ui.pro.InsightsSection(state, onShowPaywall) { page = StatsPage.INSIGHTS }
+        co.brevinb.fridgecig.ui.pro.MonthlyRecapsSection(state, onShowPaywall) { page = StatsPage.RECAPS }
 
         SectionCard {
             SectionHeader("Last 7 days")

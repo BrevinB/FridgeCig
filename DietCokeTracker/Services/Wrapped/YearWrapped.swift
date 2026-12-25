@@ -85,6 +85,8 @@ struct YearWrapped: Equatable {
 
     /// Set for a month recap ("November 2026"); nil for the yearly Wrapped.
     var periodTitle: String? = nil
+    /// Regular Cokes logged this year. Never part of the totals, only the teasing.
+    var strayCount: Int = 0
 }
 
 // MARK: - Derived values

@@ -1,8 +1,33 @@
 import Foundation
 import CloudKit
-import UserNotifications
+@preconcurrency import UserNotifications
 import UIKit
 import os
+
+/// Plans local notifications off the main thread, strictly in the order they were queued.
+///
+/// `removePendingNotificationRequests` waits for iOS's notification service to answer, so
+/// calling it on the main thread freezes the app whenever that service is slow. Queue a
+/// plan's removes and adds with no `await` in between: then plans can't interleave, and
+/// the newest one always wins.
+private enum PendingNotificationQueue {
+    nonisolated private static let queue = DispatchQueue(label: "co.brevinb.fridgecig.pending-notifications", qos: .utility)
+
+    nonisolated static func remove(_ identifiers: [String]) {
+        queue.async {
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+        }
+    }
+
+    nonisolated static func add(_ request: UNNotificationRequest) {
+        queue.async {
+            UNUserNotificationCenter.current().add(request) { error in
+                guard let error else { return }
+                AppLogger.notifications.error("Failed to schedule \(request.identifier): \(error.localizedDescription)")
+            }
+        }
+    }
+}
 
 @MainActor
 class NotificationService: ObservableObject {
@@ -142,11 +167,10 @@ class NotificationService: ObservableObject {
     }
 
     func scheduleStreakReminder() async {
-        let center = UNUserNotificationCenter.current()
         // Includes the legacy repeating identifier from older builds.
         let ids = [NotificationID.streakReminder]
             + (0...Self.streakReminderDays).map(NotificationID.streakReminderDay)
-        center.removePendingNotificationRequests(withIdentifiers: ids)
+        PendingNotificationQueue.remove(ids)
 
         guard preferences.streakRemindersEnabled else { return }
 
@@ -191,20 +215,15 @@ class NotificationService: ObservableObject {
                 trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             )
 
-            do {
-                try await center.add(request)
-            } catch {
-                AppLogger.notifications.error("Failed to schedule streak reminder: \(error.localizedDescription)")
-            }
+            PendingNotificationQueue.add(request)
         }
-        AppLogger.notifications.info("Scheduled \(Self.streakReminderDays) streak reminders starting \(reminderToday)")
+        AppLogger.notifications.info("Queued \(Self.streakReminderDays) streak reminders starting \(reminderToday)")
     }
 
     // MARK: - Daily Summary
 
     func scheduleDailySummary() async {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [NotificationID.dailySummary])
+        PendingNotificationQueue.remove([NotificationID.dailySummary])
 
         guard preferences.dailySummaryEnabled else { return }
 
@@ -229,19 +248,14 @@ class NotificationService: ObservableObject {
             trigger: trigger
         )
 
-        do {
-            try await center.add(request)
-            AppLogger.notifications.info("Scheduled daily summary for \(hour):\(String(format: "%02d", minute))")
-        } catch {
-            AppLogger.notifications.error("Failed to schedule daily summary: \(error.localizedDescription)")
-        }
+        PendingNotificationQueue.add(request)
+        AppLogger.notifications.info("Queued daily summary for \(hour):\(String(format: "%02d", minute))")
     }
 
     // MARK: - Weekly Summary
 
     func scheduleWeeklySummary() async {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [NotificationID.weeklySummary])
+        PendingNotificationQueue.remove([NotificationID.weeklySummary])
 
         guard preferences.weeklySummaryEnabled else { return }
 
@@ -266,12 +280,8 @@ class NotificationService: ObservableObject {
             trigger: trigger
         )
 
-        do {
-            try await center.add(request)
-            AppLogger.notifications.info("Scheduled weekly summary for Sunday \(hour):\(String(format: "%02d", minute))")
-        } catch {
-            AppLogger.notifications.error("Failed to schedule weekly summary: \(error.localizedDescription)")
-        }
+        PendingNotificationQueue.add(request)
+        AppLogger.notifications.info("Queued weekly summary for Sunday \(hour):\(String(format: "%02d", minute))")
     }
 
     // MARK: - Leaderboard Standing
@@ -292,8 +302,7 @@ class NotificationService: ObservableObject {
     /// Weekly "you're #N" recap, scheduled from the last known rank. The body is
     /// baked in at schedule time, so each rank refresh reschedules it.
     private func scheduleLeaderboardRecap() async {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [NotificationID.leaderboardRecap])
+        PendingNotificationQueue.remove([NotificationID.leaderboardRecap])
 
         guard preferences.leaderboardUpdatesEnabled else { return }
         guard let rank = UserDefaults.standard.object(forKey: LeaderboardDefaultsKey.lastRank) as? Int else { return }
@@ -324,20 +333,15 @@ class NotificationService: ObservableObject {
             trigger: trigger
         )
 
-        do {
-            try await center.add(request)
-            AppLogger.notifications.info("Scheduled leaderboard recap (rank #\(rank))")
-        } catch {
-            AppLogger.notifications.error("Failed to schedule leaderboard recap: \(error.localizedDescription)")
-        }
+        PendingNotificationQueue.add(request)
+        AppLogger.notifications.info("Queued leaderboard recap (rank #\(rank))")
     }
 
     /// If the user's rank dropped since the last check, nudge them a few hours
     /// later (by then they've usually left the app). Replaced or cleared on the
     /// next rank refresh, so it never stacks.
     private func scheduleLeaderboardDropNudge(previousRank: Int?, rank: Int, category: LeaderboardCategory) async {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [NotificationID.leaderboardDrop])
+        PendingNotificationQueue.remove([NotificationID.leaderboardDrop])
 
         guard preferences.leaderboardUpdatesEnabled,
               let previousRank, rank > previousRank else { return }
@@ -355,12 +359,8 @@ class NotificationService: ObservableObject {
             trigger: trigger
         )
 
-        do {
-            try await center.add(request)
-            AppLogger.notifications.info("Scheduled leaderboard drop nudge (#\(previousRank) -> #\(rank))")
-        } catch {
-            AppLogger.notifications.error("Failed to schedule leaderboard drop nudge: \(error.localizedDescription)")
-        }
+        PendingNotificationQueue.add(request)
+        AppLogger.notifications.info("Queued leaderboard drop nudge (#\(previousRank) -> #\(rank))")
     }
 
     // MARK: - CloudKit Subscriptions

@@ -55,13 +55,17 @@ private enum class Filter(val label: String, val type: BadgeType?) {
 }
 
 @Composable
-fun BadgesScreen(state: UiState) {
+fun BadgesScreen(state: UiState, onShowPaywall: () -> Unit = {}) {
     var filter by remember { mutableStateOf(Filter.ALL) }
     var selected by remember { mutableStateOf<Badge?>(null) }
+    var sharing by remember { mutableStateOf<Badge?>(null) }
+    sharing?.let { b -> BadgeShare(state, b, onShowPaywall) { sharing = null } }
     val all = state.allBadges
     val shown = all.filter { filter.type == null || it.type == filter.type }
         .sortedWith(compareByDescending<Badge> { it.isUnlocked }.thenByDescending { it.unlockedAt })
-    val earned = all.count { it.isUnlocked }
+    // The secret Relapse badge never counts toward the collection.
+    val earned = all.count { it.isUnlocked && !it.isSecret }
+    val total = all.count { !it.isSecret }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(100.dp),
@@ -77,11 +81,11 @@ fun BadgesScreen(state: UiState) {
                     Column(Modifier.padding(20.dp)) {
                         Text("Badge Collection", color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Medium,
                             style = MaterialTheme.typography.bodyMedium)
-                        Text("$earned of ${all.size}", color = Color.White, fontWeight = FontWeight.Bold,
+                        Text("$earned of $total", color = Color.White, fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.displaySmall)
                         Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(
-                            progress = { earned / all.size.toFloat() },
+                            progress = { earned / total.toFloat() },
                             modifier = Modifier.fillMaxWidth().height(8.dp),
                             color = Color.White, trackColor = Color.White.copy(alpha = 0.25f),
                             drawStopIndicator = {},
@@ -131,13 +135,16 @@ fun BadgesScreen(state: UiState) {
                 }
             },
             confirmButton = { TextButton(onClick = { selected = null }) { Text("Close") } },
+            dismissButton = if (b.isUnlocked) {
+                { TextButton(onClick = { sharing = b; selected = null }) { Text("Share") } }
+            } else null,
         )
     }
 }
 
 /** The celebration card shown when a badge unlocks. */
 @Composable
-fun BadgeUnlockedCard(badge: Badge, brand: BeverageBrand, metric: Boolean, onDismiss: () -> Unit) {
+fun BadgeUnlockedCard(badge: Badge, brand: BeverageBrand, metric: Boolean, onShare: (() -> Unit)? = null, onDismiss: () -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 12.dp,
         modifier = Modifier.padding(32.dp).width(320.dp)) {
         Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -152,6 +159,21 @@ fun BadgeUnlockedCard(badge: Badge, brand: BeverageBrand, metric: Boolean, onDis
             Text(badge.description(brand, metric), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(20.dp))
             Button(onClick = onDismiss, modifier = Modifier.width(160.dp)) { Text("Nice!") }
+            if (onShare != null) TextButton(onClick = onShare) { Text("Share") }
         }
     }
+}
+
+/** A badge as a share card: milestones, streaks and the rest. */
+@Composable
+fun BadgeShare(state: UiState, badge: Badge, onShowPaywall: () -> Unit, onDismiss: () -> Unit) {
+    val description = badge.description(state.brand, state.metric)
+    co.brevinb.fridgecig.ui.share.ShareCardDialog(
+        title = "Share Badge",
+        fileName = "fridgecig-badge-${badge.id}",
+        caption = co.brevinb.fridgecig.ui.share.Sharing.caption("I just unlocked ${badge.title} on FridgeCig."),
+        isPremium = state.isPremium,
+        onShowPaywall = onShowPaywall,
+        onDismiss = onDismiss,
+    ) { style -> co.brevinb.fridgecig.ui.share.BadgeCard(badge, description, style) }
 }

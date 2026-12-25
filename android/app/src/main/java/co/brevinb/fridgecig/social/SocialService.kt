@@ -16,6 +16,13 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.rpc
+import io.github.jan.supabase.storage.Storage
+import io.github.jan.supabase.storage.storage
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import java.io.File
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -42,6 +49,12 @@ data class LocalProfile(
     val shareBadges: Boolean,
     val shareStreaks: Boolean,
     val shareDrinks: Boolean,
+    /** Drink photos go to the Global feed (everyone on FridgeCig, iPhone too). */
+    val sharePhotosGlobally: Boolean = true,
+    /** Unique, lower-case; friends can find you by it. */
+    val username: String? = null,
+    /** Path in the profile-photos bucket. */
+    val photoPath: String? = null,
 )
 
 /** Numbers the profile mirror publishes for leaderboards. */
@@ -73,6 +86,7 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
         defaultSerializer = KotlinXSerializer(Json { encodeDefaults = true; ignoreUnknownKeys = true })
         install(Auth)
         install(Postgrest)
+        install(Storage)
     }
 
     private val _profile = MutableStateFlow(loadLocal())
@@ -95,6 +109,12 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
 
     private val _feed = MutableStateFlow<List<FeedItem>>(emptyList())
     val feed: StateFlow<List<FeedItem>> = _feed.asStateFlow()
+
+    /** Everyone's Global photos, iPhone and Android, newest first. */
+    private val _global = MutableStateFlow<List<FeedItem>>(emptyList())
+    val global: StateFlow<List<FeedItem>> = _global.asStateFlow()
+    private val photoCache = LruCache<String, Bitmap>(40)
+    private val avatarCache = LruCache<String, Bitmap>(100)
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -139,6 +159,9 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
             shareBadges = prefs.getBoolean("shareBadges", true),
             shareStreaks = prefs.getBoolean("shareStreaks", true),
             shareDrinks = prefs.getBoolean("shareDrinks", true),
+            sharePhotosGlobally = prefs.getBoolean("sharePhotosGlobally", true),
+            username = prefs.getString("username", null),
+            photoPath = prefs.getString("photoPath", null),
         )
     }
 
@@ -151,6 +174,9 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
             .putBoolean("shareBadges", p.shareBadges)
             .putBoolean("shareStreaks", p.shareStreaks)
             .putBoolean("shareDrinks", p.shareDrinks)
+            .putBoolean("sharePhotosGlobally", p.sharePhotosGlobally)
+            .putString("username", p.username)
+            .putString("photoPath", p.photoPath)
             .apply()
         _profile.value = p
     }
@@ -210,17 +236,26 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
             statsUpdatedAt = Instant.now().toString(),
             earnedBadgeIds = s.badgeIds,
             profileEmoji = p.emoji,
+            sharePhotosGlobally = p.sharePhotosGlobally,
+            username = p.username,
+            profilePhotoPath = p.photoPath,
         )
         var code = p.friendCode
+        var current = p
         repeat(3) {
             try {
                 client.from("profiles").upsert(row(code)) { onConflict = "id" }
-                return p.copy(friendCode = code)
+                return current.copy(friendCode = code)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: PostgrestRestException) {
                 // Someone else has this friend code: roll a new one.
-                if (e.code == "23505") code = newFriendCode() else { report(e, "profile"); return null }
+                when {
+                    // Someone took this username first: drop it rather than fail the whole mirror.
+                    e.code == "23505" && e.message.orEmpty().contains("username") -> current = current.copy(username = null)
+                    e.code == "23505" -> code = newFriendCode()
+                    else -> { report(e, "profile"); return null }
+                }
             } catch (e: Exception) {
                 report(e, "profile"); return null
             }
@@ -256,6 +291,65 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
                 BlockedUser(c.id, other, blockedNames()[other] ?: "Blocked user")
             }
         }.onFailure { report(it, "friends") }
+    }
+
+    /** Looks up someone by username ("@" optional). */
+    suspend fun findByUsername(name: String): PublicProfile? {
+        ensureSession() ?: return null
+        val clean = name.trim().removePrefix("@").lowercase()
+        if (!USERNAME.matches(clean)) return null
+        return runCatching {
+            client.from("profiles").select { filter { eq("username", clean) } }.decodeSingleOrNull<PublicProfile>()
+        }.onFailure { report(it, "find username") }.getOrNull()
+    }
+
+    /** Claims (or clears, with null) a username. Returns an error message, or null on success. */
+    suspend fun setUsername(name: String?): String? {
+        val me = ensureSession() ?: return "Couldn't reach the server."
+        val current = _profile.value ?: return "Set up your profile first."
+        val clean = name?.trim()?.removePrefix("@")?.lowercase()?.ifEmpty { null }
+        if (clean != null && !USERNAME.matches(clean)) return "3–20 letters, numbers or underscores."
+        if (clean == current.username) return null
+        return try {
+            client.from("profiles").update({ set("username", clean) }) { filter { eq("id", me) } }
+            saveLocal(current.copy(username = clean))
+            null
+        } catch (e: PostgrestRestException) {
+            if (e.code == "23505") "@$clean is taken." else e.message ?: "Couldn't save your username."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            "Couldn't reach the server."
+        }
+    }
+
+    /** Uploads a new profile photo (JPEG bytes), or removes it with null. Returns an error message, or null. */
+    suspend fun setProfilePhoto(jpeg: ByteArray?): String? {
+        val me = ensureSession() ?: return "Couldn't reach the server."
+        val current = _profile.value ?: return "Set up your profile first."
+        return try {
+            // A new name each time so nobody keeps seeing a cached old photo.
+            val path = jpeg?.let { "$me/avatar-${System.currentTimeMillis()}.jpg" }
+            if (path != null) client.storage.from(AVATAR_BUCKET).upload(path, jpeg) { upsert = true }
+            client.from("profiles").update({ set("profile_photo_path", path) }) { filter { eq("id", me) } }
+            current.photoPath?.let { old -> runCatching { client.storage.from(AVATAR_BUCKET).delete(old) } }
+            saveLocal(current.copy(photoPath = path))
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            report(e, "profile photo")
+            "Couldn't save your photo."
+        }
+    }
+
+    /** A profile photo, small and cached. The bucket is public, so no session is needed. */
+    suspend fun avatar(path: String): Bitmap? {
+        avatarCache.get(path)?.let { return it }
+        val bytes = runCatching { client.storage.from(AVATAR_BUCKET).downloadPublic(path) }.getOrNull() ?: return null
+        val bitmap = decodeSampled(bytes, 256) ?: return null
+        avatarCache.put(path, bitmap)
+        return bitmap
     }
 
     /** Looks up someone by friend code. */
@@ -380,9 +474,9 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
         val me = ensureSession() ?: return
         if (_profile.value == null) return
         runCatching {
-            // RLS returns own posts plus friends' Friends/Public posts; global photo posts are their own feed.
-            val rows = client.from("activities").select(Columns.raw("*, profiles!activities_user_id_fkey(display_name, profile_emoji, is_premium)")) {
-                filter { eq("is_global_photo", false) }
+            // RLS returns own posts plus friends' Friends/Public posts (Global photos included,
+            // as on iPhone, where friends see them in the feed too).
+            val rows = client.from("activities").select(Columns.raw("*, profiles!activities_user_id_fkey(display_name, profile_emoji, profile_photo_path, is_premium)")) {
                 order("created_at", Order.DESCENDING)
                 limit(100)
             }.decodeList<ActivityRow>()
@@ -395,6 +489,7 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
                     userId = r.userId,
                     authorName = r.profiles?.displayName ?: "Someone",
                     authorEmoji = r.profiles?.profileEmoji,
+                    authorPhotoPath = r.profiles?.profilePhotoPath,
                     type = r.type,
                     payload = r.payload,
                     createdAt = parseTimestamp(r.createdAt),
@@ -402,6 +497,7 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
                     reactionDates = c.mapNotNull { x -> x.createdAt?.let { x.userId to parseTimestamp(it) } }.toMap(),
                     myReaction = c.firstOrNull { it.userId == me }?.let { Reaction.fromRaw(it.reaction) },
                     isMine = r.userId == me,
+                    photoPath = r.photoPath,
                 )
             }
         }.onFailure { report(it, "feed") }
@@ -426,13 +522,15 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
     /** Sets (null removes) your reaction. Changing it is delete + insert. */
     suspend fun setReaction(item: FeedItem, reaction: Reaction?) {
         val me = ensureSession() ?: return
-        // Optimistic, so the button responds immediately.
-        _feed.value = _feed.value.map {
+        // Optimistic, so the button responds immediately (the post can be in both feeds).
+        fun update(list: List<FeedItem>) = list.map {
             if (it.id != item.id) it else it.copy(
                 reactions = if (reaction == null) it.reactions - me else it.reactions + (me to reaction),
                 myReaction = reaction,
             )
         }
+        _feed.value = update(_feed.value)
+        _global.value = update(_global.value)
         runCatching {
             client.from("cheers").delete { filter { eq("activity_id", item.id); eq("user_id", me) } }
             if (reaction != null) {
@@ -467,6 +565,8 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
     suspend fun deleteActivity(item: FeedItem) {
         runCatching { client.from("activities").delete { filter { eq("id", item.id) } } }
             .onFailure { report(it, "delete post") }
+        _global.value = _global.value.filter { it.id != item.id }
+        item.photoPath?.let { path -> runCatching { client.storage.from(PHOTO_BUCKET).delete(path) } }
         refreshFeed()
     }
 
@@ -475,18 +575,24 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
         runCatching {
             client.from("content_reports").insert(NewReport(item.id, item.userId, me, reason.raw, details?.take(500)))
         }.onFailure { report(it, "report") }
+        // One report takes it off the Global feed for everyone; drop it here right away.
+        _global.value = _global.value.filter { it.id != item.id }
     }
 
     // Posting (payload keys match the iOS ActivityPayload so both apps can read each other's posts)
 
-    fun postDrink(entry: DrinkEntry) {
+    /** `photo` is the drink's stored photo; with Global sharing on it goes to the Global feed. */
+    fun postDrink(entry: DrinkEntry, photo: File? = null) {
         val p = _profile.value ?: return
         if (!p.shareDrinks) return
-        post("drinkLog", buildJsonObject {
+        val global = photo != null && photo.exists() && p.sharePhotosGlobally
+        post("drinkLog", globalPhoto = if (global) photo else null, payload = buildJsonObject {
             put("drinkType", entry.type.raw)
             put("drinkEntryID", entry.id)
             put("drinkOunces", entry.ounces)
-            put("drinkBrand", entry.brand.raw)
+            // iPhone apps before 2.6.1 can't read a post with the Regular Coke brand.
+            if (entry.brand.isRegularCoke) put(co.brevinb.fridgecig.logic.RegularCokeShame.PAYLOAD_KEY, true)
+            else put("drinkBrand", entry.brand.raw)
             entry.note?.takeIf { it.isNotBlank() }?.let { put("drinkNote", it.take(280)) }
             entry.rating?.let { put("drinkRating", it.value) }
             entry.specialEdition?.let { put("drinkSpecialEdition", it.raw) }
@@ -533,12 +639,75 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    private fun post(type: String, payload: JsonObject) {
+    private fun post(type: String, payload: JsonObject, globalPhoto: File? = null) {
         scope.launch {
             val me = ensureSession() ?: return@launch
-            runCatching { client.from("activities").insert(NewActivity(me, type, "Friends", payload)) }
+            val id = java.util.UUID.randomUUID().toString()
+            // Upload first, so the post never points at a photo that isn't there.
+            val path = globalPhoto?.let { file ->
+                val path = "$me/$id.jpg"
+                runCatching {
+                    client.storage.from(PHOTO_BUCKET).upload(path, file.readBytes()) { upsert = true }
+                    path
+                }.onFailure { report(it, "photo upload") }.getOrNull()
+            }
+            val row = if (path != null) {
+                NewActivity(me, type, "Public", JsonObject(payload + ("hasPhoto" to kotlinx.serialization.json.JsonPrimitive(true))), id, isGlobalPhoto = true, photoPath = path)
+            } else {
+                NewActivity(me, type, "Friends", payload, id)
+            }
+            runCatching { client.from("activities").insert(row) }
                 .onFailure { report(it, "post") }
+            if (path != null) refreshGlobal()
         }
+    }
+
+    // Global photos
+
+    suspend fun refreshGlobal() {
+        val me = ensureSession() ?: return
+        runCatching {
+            val rows = client.postgrest.rpc("global_photos", buildJsonObject { put("max_rows", 60) })
+                .decodeList<GlobalPhotoRow>()
+            val cheers = if (rows.isEmpty()) emptyList() else loadCheers(rows.map { it.id })
+            val byActivity = cheers.groupBy { it.activityId }
+            _global.value = rows.map { r ->
+                val c = byActivity[r.id].orEmpty()
+                FeedItem(
+                    id = r.id,
+                    userId = r.userId,
+                    authorName = r.displayName,
+                    authorEmoji = r.profileEmoji,
+                    type = "drinkLog",
+                    payload = r.payload,
+                    createdAt = parseTimestamp(r.createdAt),
+                    reactions = c.associate { it.userId to Reaction.fromRaw(it.reaction) },
+                    reactionDates = c.mapNotNull { x -> x.createdAt?.let { x.userId to parseTimestamp(it) } }.toMap(),
+                    myReaction = c.firstOrNull { it.userId == me }?.let { Reaction.fromRaw(it.reaction) },
+                    isMine = r.userId == me,
+                    photoPath = r.photoPath,
+                    isGlobalPhoto = true,
+                )
+            }
+        }.onFailure { report(it, "global feed") }
+    }
+
+    /** A Global or feed photo, downsized for the screen and cached. */
+    suspend fun photo(path: String, maxSide: Int = 1200): Bitmap? {
+        photoCache.get(path)?.let { return it }
+        ensureSession() ?: return null
+        val bytes = runCatching { client.storage.from(PHOTO_BUCKET).downloadAuthenticated(path) }.getOrNull() ?: return null
+        val bitmap = decodeSampled(bytes, maxSide) ?: return null
+        photoCache.put(path, bitmap)
+        return bitmap
+    }
+
+    private fun decodeSampled(bytes: ByteArray, maxSide: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     /** "Delete all data": removes the server profile (friends, posts and cheers cascade) and the local one. */
@@ -570,6 +739,9 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
 
     companion object {
         val STREAK_MILESTONES = setOf(7, 30, 100, 365)
+        const val PHOTO_BUCKET = "activity-photos"
+        const val AVATAR_BUCKET = "profile-photos"
+        val USERNAME = Regex("^[a-z0-9_]{3,20}$")
 
         /** Same alphabet as iOS (no 0/O/1/I), 8 characters. */
         fun newFriendCode(): String {

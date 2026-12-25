@@ -55,7 +55,7 @@ struct WrappedImportView: View {
                         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
 
                     Picker("Drink", selection: $brand) {
-                        ForEach(BeverageBrand.allCases) { brand in
+                        ForEach(BeverageBrand.loyal) { brand in
                             Text(brand.rawValue).tag(brand)
                         }
                     }

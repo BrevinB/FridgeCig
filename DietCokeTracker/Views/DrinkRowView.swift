@@ -39,8 +39,10 @@ struct DrinkRowView: View {
                         .foregroundColor(.dietCokeCharcoal)
 
                     // Brand badge
-                    Text(entry.brand.shortName)
+                    Text(entry.brand.isRegularCoke ? "Regular Coke" : entry.brand.shortName)
                         .font(.system(size: 9, weight: .bold))
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundStyle(entry.brand.iconGradient)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
@@ -92,6 +94,18 @@ struct DrinkRowView: View {
                                 .font(.caption)
                                 .foregroundColor(.dietCokeRed)
                         }
+                    }
+
+                    if entry.brand.isRegularCoke {
+                        Text("•")
+                            .font(.caption)
+                            .foregroundColor(.dietCokeDarkSilver)
+
+                        Text("didn't count")
+                            .font(.caption)
+                            .foregroundColor(.dietCokeDarkSilver)
+                            .lineLimit(1)
+                            .fixedSize()
                     }
 
                     if let rating = entry.rating {

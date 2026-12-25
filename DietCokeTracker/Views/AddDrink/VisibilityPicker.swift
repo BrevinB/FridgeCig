@@ -5,6 +5,7 @@ import SwiftUI
 struct VisibilityPicker: View {
     @Binding var visibility: PostVisibility
     var hasPhoto: Bool = false
+    var isRegularCoke = false
     @EnvironmentObject var activityService: ActivityFeedService
     @Environment(\.colorScheme) private var colorScheme
 
@@ -47,7 +48,11 @@ struct VisibilityPicker: View {
 
     private var caption: String? {
         if visibility == .public {
+            if isRegularCoke { return RegularCokeShame.confessCaption }
             return "🌍 Anyone can see this photo on the Global feed."
+        }
+        if isRegularCoke, hasPhoto, visibility == .onlyMe, availableOptions.contains(.public) {
+            return RegularCokeShame.privateCaption
         }
         if !hasPhoto && availableOptions.contains(.public) {
             return "Add a photo to post to the Global feed."

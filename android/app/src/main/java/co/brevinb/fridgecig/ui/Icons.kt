@@ -48,6 +48,7 @@ val BeverageBrand.iconRes: Int
         BeverageBrand.DIET_COKE_CAFFEINE_FREE -> R.drawable.ic_diet_coke_caffeine_free
         BeverageBrand.COKE_ZERO -> R.drawable.ic_coke_zero
         BeverageBrand.COKE_ZERO_CAFFEINE_FREE -> R.drawable.ic_coke_zero_caffeine_free
+        BeverageBrand.REGULAR_COKE -> R.drawable.ic_regular_coke
     }
 
 /** iOS SF Symbol names (used by badges and editions) to the nearest Material icon. */

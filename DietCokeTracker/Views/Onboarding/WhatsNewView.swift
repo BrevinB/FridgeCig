@@ -96,6 +96,32 @@ struct WhatsNewRelease: Identifiable {
 
     /// Releases in reverse chronological order — newest first.
     static let allReleases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.6.1", features: [
+            WhatsNewFeature(
+                icon: "eyes",
+                iconColor: .gray,
+                title: "Regular Coke. Really?",
+                description: "You asked for it. We have concerns. Log one if you must: it never counts toward your stats or streak, and you can confess to the Global feed."
+            ),
+            WhatsNewFeature(
+                icon: "globe",
+                iconColor: .red,
+                title: "Global, Front and Center",
+                description: "The latest photos from everyone on FridgeCig are now big on Today, with your friends right below. Photos from people on Android show up too."
+            ),
+            WhatsNewFeature(
+                icon: "bell.badge.fill",
+                iconColor: .pink,
+                title: "Better Notifications",
+                description: "See when each reaction came in and which photo it was for. Tap one to open the post."
+            ),
+            WhatsNewFeature(
+                icon: "fork.knife",
+                iconColor: .orange,
+                title: "Guide on Today",
+                description: "Turn on location and Today tells you if the restaurant you're in pours real Diet Coke."
+            )
+        ]),
         WhatsNewRelease(version: "2.6.0", features: [
             WhatsNewFeature(
                 icon: "fork.knife",

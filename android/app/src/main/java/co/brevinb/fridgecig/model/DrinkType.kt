@@ -59,4 +59,16 @@ enum class DrinkCategory(val raw: String) {
     FOUNTAIN("Fountain");
 
     val types: List<DrinkType> get() = DrinkType.entries.filter { it.category == this }
+
+    /** Drinks that come from somewhere worth naming (the guide's "Where from?"). Matches iOS. */
+    val isRestaurant: Boolean get() = this in setOf(MCDONALDS, CHICKFILA, SONIC, SEVEN_ELEVEN, FOUNTAIN)
+
+    /** Chain sizes only suggest that chain's locations. */
+    val chainId: String?
+        get() = when (this) {
+            MCDONALDS -> "mcdonalds"
+            CHICKFILA -> "chick-fil-a"
+            SONIC -> "sonic"
+            else -> null
+        }
 }

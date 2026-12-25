@@ -5,7 +5,7 @@ struct DefaultBeverageSection: View {
 
     var body: some View {
         Section {
-            ForEach(BeverageBrand.allCases) { brand in
+            ForEach(BeverageBrand.loyal) { brand in
                 Button {
                     preferences.defaultBrand = brand
                 } label: {

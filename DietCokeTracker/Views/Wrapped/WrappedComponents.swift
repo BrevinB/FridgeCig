@@ -424,6 +424,9 @@ struct WrappedContainerView: View {
                 frozenDates: frozen,
                 imported: importedStore.totals(for: year)
             )
+            wrapped?.strayCount = store.allEntries.filter {
+                $0.brand.isRegularCoke && Calendar.current.component(.year, from: $0.timestamp) == year
+            }.count
             WrappedAvailability.markSeen(year)
         }
     }

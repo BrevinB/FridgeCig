@@ -70,6 +70,11 @@ class FriendConnectionService: ObservableObject {
             return
         }
 
+        #if DEBUG
+        // Marketing captures use made-up friends; a real load would replace them.
+        if UserDefaults.standard.bool(forKey: "screenshotDemo") { return }
+        #endif
+
         // Prevent redundant concurrent loads
         guard !isCurrentlyLoading else { return }
         isCurrentlyLoading = true
@@ -250,6 +255,7 @@ class FriendConnectionService: ObservableObject {
         #endif
 
         if let android = bridge.profiles[userID] { return android }
+        if let globalAuthor = await bridge.globalAuthorProfile(userID) { return globalAuthor }
 
         guard let record = try await cloudKitManager.fetchUserProfile(byUserID: userID) else {
             AppLogger.friends.debug("No profile found for userID: \(userID)")
@@ -419,6 +425,9 @@ class FriendConnectionService: ObservableObject {
     // MARK: - Block / Unblock
 
     func blockUser(blockerID: String, targetID: String) async throws {
+        #if DEBUG
+        if FakeGlobalFeed.isFake(userID: targetID) { return }
+        #endif
         AppLogger.friends.debug("Blocking user: \(targetID)")
         if bridge.isBridged(userID: targetID) {
             try await bridge.block(userID: targetID)
@@ -462,6 +471,10 @@ class FriendConnectionService: ObservableObject {
     }
 
     func fetchBlockedUserIDs(forUserID userID: String) async throws -> Set<String> {
+        #if DEBUG
+        // Marketing captures: no waiting on CloudKit before the demo feed shows.
+        if UserDefaults.standard.bool(forKey: "screenshotDemo") { return [] }
+        #endif
         let predicate = NSPredicate(format: "requesterID == %@ AND status == %@", userID, "blocked")
         do {
             let records = try await cloudKitManager.fetchFromPublic(recordType: FriendConnection.recordType, predicate: predicate)

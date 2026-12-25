@@ -27,7 +27,7 @@ struct GlobalFeedDetailView: View {
     /// The drink this photo was posted from, if it's still in your history.
     private var myEntry: DrinkEntry? {
         guard isMine, let id = item.payload.drinkEntryID else { return nil }
-        return store.entries.first { $0.id.uuidString == id }
+        return store.allEntries.first { $0.id.uuidString == id }
     }
 
     private var hasCheered: Bool {
@@ -198,6 +198,7 @@ struct GlobalFeedDetailView: View {
     private var infoSection: some View {
         VStack(spacing: 16) {
             userInfoRow
+            if item.isStray { strayVerdict }
             drinkDetailsView
             noteView
             hintText
@@ -205,6 +206,24 @@ struct GlobalFeedDetailView: View {
         .padding(.horizontal)
         .padding(.top, 16)
         .padding(.bottom, 24)
+    }
+
+    private var strayVerdict: some View {
+        HStack(spacing: 10) {
+            BrandIconView(brand: .regularCoke, size: DrinkIconSize.sm)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("That's a Regular Coke.")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.dietCokeCharcoal)
+                Text(RegularCokeShame.verdict(for: item.id))
+                    .font(.caption)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.secondary)
+        .padding(12)
+        .background(BeverageBrand.regularCoke.lightColor, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
     }
 
     private var userInfoRow: some View {

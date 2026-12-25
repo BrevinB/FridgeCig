@@ -78,7 +78,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onShowPaywall: () -> Unit) 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionCard {
             SectionHeader("Your drink")
-            BeverageBrand.entries.forEach { b ->
+            BeverageBrand.loyal.forEach { b ->
                 Row(Modifier.fillMaxWidth().clickable { vm.setBrand(b) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(b.iconRes), null, Modifier.size(28.dp), tint = b.composeColor())
                     Text(b.raw, Modifier.weight(1f).padding(start = 12.dp))

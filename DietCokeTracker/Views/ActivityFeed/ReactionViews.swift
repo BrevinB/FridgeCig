@@ -13,10 +13,15 @@ final class PeopleDirectory: ObservableObject {
     private var inFlight = Set<String>()
 
     func person(_ userID: String, friends: FriendConnectionService) -> Person? {
+        #if DEBUG
+        // Settings → Debug → fake friends & feed.
+        let fake = ["test1": "DCFan", "test2": "CokeZeroKing", "test3": "FountainFinder", "test4": "SodaQueen", "test5": "BubbleMaster"]
+        if let name = fake[userID] { return Person(name: name, emoji: nil, photoID: nil) }
+        #endif
         if let f = friends.friends.first(where: { $0.userIDString == userID }) {
             return Person(name: f.displayName, emoji: f.profileEmoji, photoID: f.profilePhotoID)
         }
-        if let p = SocialBridge.shared.profiles[userID] {
+        if let p = SocialBridge.shared.person(userID) {
             return Person(name: p.displayName, emoji: p.profileEmoji, photoID: nil)
         }
         if let p = looked[userID] { return p }

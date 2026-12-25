@@ -20,7 +20,7 @@ struct HistoryView: View {
     var body: some View {
         OwnNavigationStack(enabled: !isPushed) {
             Group {
-                if store.entries.isEmpty {
+                if store.allEntries.isEmpty {
                     EmptyHistoryView()
                 } else {
                     HistoryListView(groupedEntries: groupedEntries)
@@ -35,8 +35,8 @@ struct HistoryView: View {
                     }
                 }
             }
-            .task(id: store.entries.count) {
-                groupedEntries = Self.buildGroupedEntries(from: store.entries)
+            .task(id: store.allEntries.count) {
+                groupedEntries = Self.buildGroupedEntries(from: store.allEntries)
             }
         }
     }
@@ -201,12 +201,17 @@ struct HistoryListView: View {
             : Color(red: 0.96, green: 0.96, blue: 0.97)
     }
 
+    // Regular Coke shows in the list but never in the totals.
     private var totalEntries: Int {
-        groupedEntries.reduce(0) { $0 + $1.entries.count }
+        groupedEntries.reduce(0) { $0 + $1.entries.filter(\.brand.countsTowardStats).count }
     }
 
     private var totalOunces: Double {
-        groupedEntries.reduce(0) { $0 + $1.entries.totalOunces }
+        groupedEntries.reduce(0) { $0 + $1.entries.filter(\.brand.countsTowardStats).totalOunces }
+    }
+
+    private var totalDays: Int {
+        groupedEntries.filter { $0.entries.contains(where: \.brand.countsTowardStats) }.count
     }
 
     var body: some View {
@@ -214,7 +219,7 @@ struct HistoryListView: View {
             // Hero Section
             Section {
                 HistoryHeroCard(
-                    totalDays: groupedEntries.count,
+                    totalDays: totalDays,
                     totalDrinks: totalEntries,
                     totalOunces: totalOunces
                 )

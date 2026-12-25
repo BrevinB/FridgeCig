@@ -46,8 +46,8 @@ struct DrinkCatalogView: View {
     }
 
     private var filteredBrands: [BeverageBrand] {
-        if searchText.isEmpty { return BeverageBrand.allCases }
-        return BeverageBrand.allCases.filter {
+        if searchText.isEmpty { return BeverageBrand.loyal }
+        return BeverageBrand.loyal.filter {
             $0.rawValue.localizedCaseInsensitiveContains(searchText) ||
             $0.shortName.localizedCaseInsensitiveContains(searchText)
         }

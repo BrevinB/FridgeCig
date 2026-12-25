@@ -108,7 +108,7 @@ struct AddDrinkView: View {
 
                     DrinkTimeSection(drinkTime: $drinkTime)
 
-                    RatingSection(selectedRating: $selectedRating)
+                    RatingSection(selectedRating: $selectedRating, isRegularCoke: effectiveBrand.isRegularCoke)
 
                     moreDetailsToggle
 
@@ -137,7 +137,11 @@ struct AddDrinkView: View {
 
                     // Sits right above the pinned button so where the post
                     // goes is the last thing decided.
-                    VisibilityPicker(visibility: $visibility, hasPhoto: capturedPhoto != nil)
+                    VisibilityPicker(
+                        visibility: $visibility,
+                        hasPhoto: capturedPhoto != nil,
+                        isRegularCoke: effectiveBrand.isRegularCoke
+                    )
                 }
                 .padding()
             }
@@ -173,18 +177,22 @@ struct AddDrinkView: View {
                     visibility = .friends
                 }
             }
+            .onChange(of: effectiveBrand) { oldBrand, brand in
+                // Regular Coke stays between you and the fridge unless you choose to confess.
+                if brand.isRegularCoke {
+                    visibility = .onlyMe
+                } else if oldBrand.isRegularCoke {
+                    visibility = defaultVisibility
+                }
+            }
             .onChange(of: capturedPhoto) { oldPhoto, newPhoto in
-                let prefs = activityService.sharingPreferences
                 if newPhoto == nil && visibility == .public {
-                    visibility = .friends
-                } else if oldPhoto == nil, newPhoto != nil, prefs.shareDrinkLogs {
+                    visibility = effectiveBrand.isRegularCoke ? .onlyMe : .friends
+                } else if oldPhoto == nil, newPhoto != nil, !effectiveBrand.isRegularCoke,
+                          activityService.sharingPreferences.shareDrinkLogs {
                     // Fresh photo: use their photo default. Global stays
                     // visibly labeled in the picker, so this is never silent.
-                    if lastPhotoVisibility == .public && !prefs.sharePhotosGlobally {
-                        visibility = .friends
-                    } else {
-                        visibility = lastPhotoVisibility
-                    }
+                    visibility = defaultVisibility
                 }
             }
             .alert(validationAlertTitle, isPresented: $showingValidationAlert) {
@@ -198,6 +206,14 @@ struct AddDrinkView: View {
     /// Fountain drinks come from somewhere worth naming.
     private var isRestaurantDrink: Bool {
         [.mcdonalds, .chickfila, .sonic, .sevenEleven, .fountain].contains(selectedType.category)
+    }
+
+    /// Where a normal drink goes unless they pick something else.
+    private var defaultVisibility: PostVisibility {
+        let prefs = activityService.sharingPreferences
+        if !prefs.shareDrinkLogs { return .onlyMe }
+        if capturedPhoto == nil { return .friends }
+        return lastPhotoVisibility == .public && !prefs.sharePhotosGlobally ? .friends : lastPhotoVisibility
     }
 
     private var isPostingGlobally: Bool {
@@ -250,7 +266,9 @@ struct AddDrinkView: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "plus.circle.fill")
-                Text(isPostingGlobally ? "Post to Global" : "Add \(effectiveBrand.shortName)")
+                Text(isPostingGlobally
+                     ? (effectiveBrand.isRegularCoke ? RegularCokeShame.confessButton : "Post to Global")
+                     : "Add \(effectiveBrand.shortName)")
             }
             .font(.headline)
             .foregroundColor(.white)
@@ -294,7 +312,7 @@ struct AddDrinkView: View {
         guard let last = store.mostRecentEntry else { return }
         selectedType = last.type
         selectedCategory = last.type.category
-        if last.brand != preferences.defaultBrand {
+        if last.brand != preferences.defaultBrand, last.brand.countsTowardStats {
             selectedBrand = last.brand
         }
     }
@@ -316,7 +334,8 @@ struct AddDrinkView: View {
             return
         }
 
-        if capturedPhoto != nil && activityService.sharingPreferences.shareDrinkLogs {
+        // A one-off confession shouldn't change where their usual photos go.
+        if capturedPhoto != nil && !effectiveBrand.isRegularCoke && activityService.sharingPreferences.shareDrinkLogs {
             lastPhotoVisibility = visibility
         }
 

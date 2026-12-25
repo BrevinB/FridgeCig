@@ -30,6 +30,7 @@ class SocialViewModel : ViewModel() {
     val friends = social.friends
     val requests = social.requests
     val feed = social.feed
+    val global = social.global
     val blocked = social.blocked
     val error = social.error
 
@@ -50,6 +51,7 @@ class SocialViewModel : ViewModel() {
         _refreshing.value = true
         social.refreshFriends()
         social.refreshFeed()
+        social.refreshGlobal()
         reloadLeaderboard()
         _refreshing.value = false
     }
@@ -74,6 +76,14 @@ class SocialViewModel : ViewModel() {
     fun updateProfile(transform: (LocalProfile) -> LocalProfile) = social.updateProfile(transform)
 
     suspend fun findByCode(code: String): PublicProfile? = social.findByCode(code)
+    /** A friend code, or a username (with or without "@"). */
+    suspend fun find(query: String): PublicProfile? {
+        val q = query.trim()
+        return if (q.startsWith("@")) social.findByUsername(q) else social.findByCode(q) ?: social.findByUsername(q)
+    }
+    suspend fun setUsername(name: String?): String? = social.setUsername(name)
+    suspend fun setProfilePhoto(jpeg: ByteArray?): String? = social.setProfilePhoto(jpeg)
+    suspend fun avatar(path: String) = social.avatar(path)
     suspend fun sendRequest(p: PublicProfile): String? = social.sendRequest(p)
 
     fun accept(id: String) = viewModelScope.launch { social.accept(id); reloadLeaderboard() }
@@ -85,6 +95,8 @@ class SocialViewModel : ViewModel() {
     suspend fun profile(userId: String): PublicProfile? = social.profile(userId)
     fun connection(userId: String): ConnectionRow? = social.connection(userId)
     val myId get() = social.userId.value
+
+    suspend fun photo(path: String) = social.photo(path)
 
     fun cheer(item: FeedItem) = viewModelScope.launch { social.toggleCheer(item) }
     fun react(item: FeedItem, reaction: Reaction?) = viewModelScope.launch { social.setReaction(item, reaction) }
@@ -111,6 +123,7 @@ class SocialViewModel : ViewModel() {
                     postTitle = postTitle(post),
                     date = post.reactionDates[uid] ?: post.createdAt,
                     unread = false,
+                    post = post,
                 )
             }
         }
@@ -128,7 +141,7 @@ class SocialViewModel : ViewModel() {
         "badgeUnlock" -> (post.payload["badgeTitle"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { "your $it badge" } ?: "your badge"
         "streakMilestone" -> (post.payload["streakDays"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let { "your $it-day streak" } ?: "your streak"
         else -> co.brevinb.fridgecig.model.DrinkType.fromRaw((post.payload["drinkType"] as? kotlinx.serialization.json.JsonPrimitive)?.content)
-            ?.let { "your ${it.displayName}" } ?: "your drink"
+            ?.let { "your ${it.displayName}${if (post.photoPath != null) " photo" else ""}" } ?: "your drink"
     }
     fun deletePost(item: FeedItem) = viewModelScope.launch { social.deleteActivity(item) }
     fun report(item: FeedItem, reason: ReportReason) = viewModelScope.launch { social.report(item, reason, null) }

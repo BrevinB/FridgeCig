@@ -72,6 +72,11 @@ struct SharedDataManager {
 
     // MARK: - Read Data for Widgets
 
+    /// Entries that count toward stats and streaks (Regular Coke doesn't).
+    static func getCountedEntries() -> [DrinkEntry] {
+        getEntries().filter { $0.brand.countsTowardStats }
+    }
+
     static func getEntries() -> [DrinkEntry] {
         accessQueue.sync {
             guard let defaults = sharedDefaults,
@@ -89,7 +94,7 @@ struct SharedDataManager {
     }
 
     static func getTodayEntries() -> [DrinkEntry] {
-        getEntries().filter { Calendar.current.isDateInToday($0.timestamp) }
+        getCountedEntries().filter { Calendar.current.isDateInToday($0.timestamp) }
     }
 
     static func getTodayCount() -> Int {
@@ -101,7 +106,7 @@ struct SharedDataManager {
     }
 
     static func getStreak() -> Int {
-        let entries = getEntries()
+        let entries = getCountedEntries()
         guard !entries.isEmpty else { return 0 }
 
         let frozenDates = Set(sharedDefaults?.stringArray(forKey: "usedFreezeDates") ?? [])
@@ -134,13 +139,13 @@ struct SharedDataManager {
     }
 
     static func getThisWeekCount() -> Int {
-        getEntries().filter { entry in
+        getCountedEntries().filter { entry in
             Calendar.current.isDate(entry.timestamp, equalTo: Date(), toGranularity: .weekOfYear)
         }.count
     }
 
     static func getLast7DaysData() -> [(date: Date, count: Int, ounces: Double)] {
-        let entries = getEntries()
+        let entries = getCountedEntries()
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
 
@@ -258,7 +263,7 @@ struct SharedDataManager {
 
     /// Get average daily count over the last 30 days
     static func getAverageDailyCount() -> Double {
-        let entries = getEntries()
+        let entries = getCountedEntries()
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
 
@@ -276,7 +281,7 @@ struct SharedDataManager {
 
     /// Get average daily ounces over the last 30 days
     static func getAverageDailyOunces() -> Double {
-        let entries = getEntries()
+        let entries = getCountedEntries()
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
 

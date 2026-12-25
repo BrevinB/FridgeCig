@@ -12,6 +12,7 @@
 
 #if DEBUG && targetEnvironment(simulator)
 import Foundation
+import UIKit
 
 @MainActor
 enum BridgeSelfTest {
@@ -40,6 +41,30 @@ enum BridgeSelfTest {
         try? await Task.sleep(nanoseconds: 3_500_000_000)
 
         switch step {
+        case "global":
+            // A Global photo from this iPhone, then everyone's from Supabase.
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 750)).image { ctx in
+                UIColor.systemRed.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 600, height: 750))
+                ("FROM IPHONE" as NSString).draw(at: CGPoint(x: 140, y: 340), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 48), .foregroundColor: UIColor.white])
+            }
+            let post = ActivityItem(
+                id: UUID(uuidString: "6A0BA1A0-0000-4000-8000-000000000001")!,
+                userID: legacy,
+                displayName: "Bridge iPhone",
+                type: .drinkLog,
+                payload: .forDrink(type: .regularCan, note: "Global from iPhone", hasPhoto: true, photoURL: "CK-RECORD", entryID: "BRIDGE-GLOBAL-1", ounces: 12, brand: .dietCoke),
+                isGlobalPhoto: true,
+                visibility: .public
+            )
+            bridge.mirror(post, photo: image)
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            log("mirrored global photo \(post.id)")
+            let global = await bridge.globalPhotos()
+            log("android global photos: \(global.count) \(global.map(\.displayName))")
+            if let first = global.first, let ref = first.payload.photoURL {
+                let img = await bridge.photo(path: String(ref.dropFirst(SocialBridge.photoPrefix.count)))
+                log("first android photo downloaded: \(img.map { "\(Int($0.size.width))x\(Int($0.size.height))" } ?? "nil")")
+            }
         case "request":
             guard let android = await bridge.lookup(friendCode: androidCode) else { return log("lookup FAILED") }
             log("lookup ok: \(android.displayName) id=\(android.userIDString) weekly=\(android.weeklyDrinks)")

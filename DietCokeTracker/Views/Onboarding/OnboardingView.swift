@@ -441,7 +441,7 @@ private struct UsualDrinkPage: View {
                 .padding(.top, 32)
 
                 VStack(spacing: 10) {
-                    ForEach(BeverageBrand.allCases) { brand in
+                    ForEach(BeverageBrand.loyal) { brand in
                         BrandOptionRow(brand: brand, isSelected: selectedBrand == brand) {
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 selectedBrand = brand

@@ -36,9 +36,10 @@ class BadgeStore: ObservableObject {
     // MARK: - Badge Status
 
     var allBadges: [Badge] {
-        BadgeDefinitions.all.map { badge in
+        BadgeDefinitions.all.compactMap { badge in
             var updatedBadge = badge
             updatedBadge.unlockedAt = unlockedBadges[badge.id]
+            if badge.isSecret && updatedBadge.unlockedAt == nil { return nil }
             return updatedBadge
         }
     }
@@ -53,11 +54,11 @@ class BadgeStore: ObservableObject {
     }
 
     var earnedCount: Int {
-        unlockedBadges.count
+        unlockedBadges.keys.filter { $0 != Badge.relapseID }.count
     }
 
     var totalCount: Int {
-        BadgeDefinitions.all.count
+        BadgeDefinitions.all.filter { !$0.isSecret }.count
     }
 
     var completionPercentage: Double {
@@ -84,8 +85,8 @@ class BadgeStore: ObservableObject {
         saveBadges()
 
         if let badge = badge(for: badgeId) {
-            // Notify listeners (for activity feed)
-            badgeUnlocked.send(badge)
+            // Notify listeners (for activity feed). Secret badges stay private.
+            if !badge.isSecret { badgeUnlocked.send(badge) }
 
             // Queue the badge for display
             if recentlyUnlocked == nil {

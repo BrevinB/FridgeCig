@@ -15,6 +15,11 @@
 //                            (also works without -screenshotDemo, on real data)
 //      -wrappedDemo SLIDE    open Wrapped on sample data, paused on SLIDE
 //                            (intro, total, volume, ... summary; see WrappedSlide)
+//      -wrappedAutoplay YES  let Wrapped play by itself (for screen recordings)
+//      -samplePrices YES     fill in sample drink prices for Stats → Spending
+//      -autoScroll 1400      for screen recordings: after -autoScrollDelay seconds
+//                            (default 6), scroll the screen down by that many points
+//                            over -autoScrollTime seconds (default 5)
 //
 
 #if DEBUG && targetEnvironment(simulator)
@@ -42,7 +47,8 @@ struct ScreenshotRigModifier: ViewModifier {
         content
         .fullScreenCover(item: $wrappedDemo) { wrapped in
             let slide = UserDefaults.standard.string(forKey: "wrappedDemo").flatMap(WrappedSlide.init(rawValue:))
-            WrappedStoryView(wrapped: wrapped, startAt: slide, autoplay: false)
+            WrappedStoryView(wrapped: wrapped, startAt: slide, 
+                             autoplay: UserDefaults.standard.bool(forKey: "wrappedAutoplay"))
         }
         .sheet(isPresented: $paywallDemo) {
             // -paywall spending|insights|recaps|allyMap|appIcons|any
@@ -70,7 +76,22 @@ struct ScreenshotRigModifier: ViewModifier {
                 activityService: activityService,
                 friendService: friendService
             )
+            if UserDefaults.standard.bool(forKey: "strayDemo") {
+                let before = store.todayCount
+                store.addDrink(type: .regularCan, brand: .regularCoke, visibility: .onlyMe)
+                print("FC-RIG: regular coke logged, today \(before) -> \(store.todayCount), strays \(store.strayCount)")
+            }
             store.checkBadges(with: badgeStore)
+            // Sample prices, so Stats → Spending has something to add up (needs -simulatePremium YES).
+            if UserDefaults.standard.bool(forKey: "samplePrices") {
+                let prices: [DrinkType: Double] = [
+                    .miniCan: 0.75, .regularCan: 0.99, .tallCan: 1.99, .bottle20oz: 2.49,
+                    .mcdonaldsMedium: 1.79, .mcdonaldsLarge: 1.99, .chickfilaMedium: 2.29, .chickfilaLarge: 2.59,
+                    .fountainMedium: 1.99, .fountainLarge: 2.49,
+                ]
+                for (type, price) in prices { PriceBook.shared.setPrice(price, for: type) }
+            }
+            print("FC-RIG: relapse badge unlocked: \(badgeStore.isUnlocked(Badge.relapseID)), earned \(badgeStore.earnedCount)/\(badgeStore.totalCount)")
             if let (tab, page) = UserDefaults.standard.string(forKey: "tab").flatMap(Self.tab(named:)) {
                 selectedTab = tab
                 morePath = page.map { [$0] } ?? []
@@ -82,6 +103,39 @@ struct ScreenshotRigModifier: ViewModifier {
                 paywallDemo = true
             }
             print("FC-RIG: screenshot demo ready, tab=\(selectedTab)")
+            await Self.autoScroll()
+        }
+    }
+
+    /// Scrolls the tallest vertical scroll view on screen, easing in and out.
+    private static func autoScroll() async {
+        let defaults = UserDefaults.standard
+        let distance = defaults.double(forKey: "autoScroll")
+        guard distance > 0 else { return }
+        let delay = defaults.double(forKey: "autoScrollDelay")
+        let time = defaults.double(forKey: "autoScrollTime")
+        let duration = time > 0 ? time : 5
+        try? await Task.sleep(for: .seconds(delay > 0 ? delay : 6))
+
+        func scrollViews(in view: UIView) -> [UIScrollView] {
+            ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews)
+        }
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        let candidates = windows.flatMap(scrollViews).filter {
+            $0.window != nil && $0.bounds.height > 300 && $0.contentSize.height > $0.bounds.height
+        }
+        guard let target = candidates.max(by: { $0.contentSize.height < $1.contentSize.height }) else {
+            print("FC-RIG: nothing to scroll")
+            return
+        }
+        let start = target.contentOffset.y
+        let end = min(start + distance, target.contentSize.height - target.bounds.height + target.adjustedContentInset.bottom)
+        let began = CACurrentMediaTime()
+        while true {
+            let t = min((CACurrentMediaTime() - began) / duration, 1)
+            target.contentOffset.y = start + (end - start) * (t * t * (3 - 2 * t))
+            if t >= 1 { break }
+            try? await Task.sleep(for: .milliseconds(8))
         }
     }
 

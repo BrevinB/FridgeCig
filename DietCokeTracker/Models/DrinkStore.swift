@@ -7,7 +7,15 @@ import os
 
 @MainActor
 class DrinkStore: ObservableObject {
+    /// Every logged drink, Regular Coke included. History and sync use this.
+    @Published private(set) var allEntries: [DrinkEntry] = [] {
+        didSet { entries = allEntries.filter { $0.brand.countsTowardStats } }
+    }
+    /// Drinks that count: Regular Coke is left out of stats, streaks, badges and leaderboards.
     @Published private(set) var entries: [DrinkEntry] = []
+
+    /// Regular Coke "relapses", for the shame features.
+    var strayCount: Int { allEntries.count - entries.count }
     @Published var isSyncing = false
     @Published var syncError: Error?
 
@@ -57,7 +65,7 @@ class DrinkStore: ObservableObject {
 
     private func mergeEntryFromWatch(_ entry: DrinkEntry) {
         // Check if entry already exists (avoid duplicates)
-        guard !entries.contains(where: { $0.id == entry.id }) else {
+        guard !allEntries.contains(where: { $0.id == entry.id }) else {
             AppLogger.store.debug("Entry from Watch already exists, skipping")
             return
         }
@@ -67,8 +75,8 @@ class DrinkStore: ObservableObject {
         // Track streak before adding
         let streakBefore = streakDays
 
-        entries.append(entry)
-        entries.sort { $0.timestamp > $1.timestamp }
+        allEntries.append(entry)
+        allEntries.sort { $0.timestamp > $1.timestamp }
         saveEntries()
         WatchConnectivityManager.shared.syncNewEntryToWatch(entry)
 
@@ -127,7 +135,7 @@ class DrinkStore: ObservableObject {
         return EntryValidator.isDuplicate(
             ounces: ounces,
             type: type,
-            existingEntries: entries
+            existingEntries: allEntries
         )
     }
 
@@ -166,7 +174,7 @@ class DrinkStore: ObservableObject {
 
         // Daily ounce cap, for the day the drink is dated
         let calendar = Calendar.current
-        let dayOunces = entries
+        let dayOunces = allEntries
             .filter { calendar.isDate($0.timestamp, inSameDayAs: timestamp) }
             .reduce(0) { $0 + $1.ounces }
         let dailyResult = EntryValidator.validateDailyOunces(currentDailyOunces: dayOunces, newOunces: ounces)
@@ -187,10 +195,10 @@ class DrinkStore: ObservableObject {
         defer { isSyncing = false }
 
         do {
-            let merged = try await syncService.performFullSync(localEntries: entries)
-            entries = merged
+            let merged = try await syncService.performFullSync(localEntries: allEntries)
+            allEntries = merged
             saveEntries(triggerCloudSync: false)
-            WatchConnectivityManager.shared.syncEntriesToWatch(entries)
+            WatchConnectivityManager.shared.syncEntriesToWatch(allEntries)
         } catch {
             AppLogger.sync.error("Sync failed: \(error.localizedDescription)")
             syncError = error
@@ -203,8 +211,8 @@ class DrinkStore: ObservableObject {
         // Track streak before adding
         let streakBefore = streakDays
 
-        entries.append(entry)
-        entries.sort { $0.timestamp > $1.timestamp }
+        allEntries.append(entry)
+        allEntries.sort { $0.timestamp > $1.timestamp }
         saveEntries()
         WatchConnectivityManager.shared.syncNewEntryToWatch(entry)
 
@@ -261,6 +269,7 @@ class DrinkStore: ObservableObject {
 
     func checkBadges(with badgeStore: BadgeStore) {
         badgeStore.checkAchievements(entries: entries, streak: streakDays)
+        if strayCount > 0 { badgeStore.unlock(Badge.relapseID) }
     }
 
     func deleteEntry(_ entry: DrinkEntry) {
@@ -268,7 +277,7 @@ class DrinkStore: ObservableObject {
         if let photoFilename = entry.photoFilename {
             PhotoStorage.deletePhoto(filename: photoFilename)
         }
-        entries.removeAll { $0.id == entry.id }
+        allEntries.removeAll { $0.id == entry.id }
         saveEntries()
         WatchConnectivityManager.shared.syncDeletedEntryToWatch(id: entry.id)
 
@@ -295,7 +304,7 @@ class DrinkStore: ObservableObject {
 
     func deleteEntries(at offsets: IndexSet) {
         // Collect entries to delete for cloud sync
-        let entriesToDelete = offsets.map { entries[$0] }
+        let entriesToDelete = offsets.map { allEntries[$0] }
 
         // Delete associated photos
         for entry in entriesToDelete {
@@ -303,7 +312,7 @@ class DrinkStore: ObservableObject {
                 PhotoStorage.deletePhoto(filename: photoFilename)
             }
         }
-        entries.remove(atOffsets: offsets)
+        allEntries.remove(atOffsets: offsets)
         saveEntries()
         for entry in entriesToDelete {
             WatchConnectivityManager.shared.syncDeletedEntryToWatch(id: entry.id)
@@ -335,62 +344,62 @@ class DrinkStore: ObservableObject {
     }
 
     func updateNote(for entry: DrinkEntry, note: String?) {
-        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-            var updated = entries[index]
+        if let index = allEntries.firstIndex(where: { $0.id == entry.id }) {
+            var updated = allEntries[index]
             updated.note = note
-            entries[index] = updated
+            allEntries[index] = updated
             saveEntries()
             syncEntry(updated)
         }
     }
 
     func updateTimestamp(for entry: DrinkEntry, timestamp: Date) {
-        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-            var updated = entries[index]
+        if let index = allEntries.firstIndex(where: { $0.id == entry.id }) {
+            var updated = allEntries[index]
             updated.timestamp = timestamp
-            entries[index] = updated
-            entries.sort { $0.timestamp > $1.timestamp }
+            allEntries[index] = updated
+            allEntries.sort { $0.timestamp > $1.timestamp }
             saveEntries()
             syncEntry(updated)
         }
     }
 
     func updateRating(for entry: DrinkEntry, rating: DrinkRating?) {
-        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-            var updated = entries[index]
+        if let index = allEntries.firstIndex(where: { $0.id == entry.id }) {
+            var updated = allEntries[index]
             updated.rating = rating
-            entries[index] = updated
+            allEntries[index] = updated
             saveEntries()
             syncEntry(updated)
         }
     }
 
     func updatePrice(for entry: DrinkEntry, price: Double?) {
-        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-            var updated = entries[index]
+        if let index = allEntries.firstIndex(where: { $0.id == entry.id }) {
+            var updated = allEntries[index]
             guard updated.price != price else { return }
             updated.price = price
-            entries[index] = updated
+            allEntries[index] = updated
             saveEntries()
             syncEntry(updated)
         }
     }
 
     func updateCustomOunces(for entry: DrinkEntry, customOunces: Double?) {
-        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-            var updated = entries[index]
+        if let index = allEntries.firstIndex(where: { $0.id == entry.id }) {
+            var updated = allEntries[index]
             updated.customOunces = customOunces
-            entries[index] = updated
+            allEntries[index] = updated
             saveEntries()
             syncEntry(updated)
         }
     }
 
     func updateStateCode(for entry: DrinkEntry, stateCode: String?) {
-        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-            var updated = entries[index]
+        if let index = allEntries.firstIndex(where: { $0.id == entry.id }) {
+            var updated = allEntries[index]
             updated.stateCode = stateCode
-            entries[index] = updated
+            allEntries[index] = updated
             saveEntries()
             syncEntry(updated)
         }
@@ -534,7 +543,7 @@ class DrinkStore: ObservableObject {
 
     private func saveEntries(triggerCloudSync: Bool = true) {
         // Snapshot value-type array for off-main encoding.
-        let snapshot = entries
+        let snapshot = allEntries
         let key = saveKey
         let defaults = sharedDefaults
 
@@ -561,8 +570,8 @@ class DrinkStore: ObservableObject {
         }
 
         do {
-            entries = try JSONDecoder().decode([DrinkEntry].self, from: data)
-            entries.sort { $0.timestamp > $1.timestamp }
+            allEntries = try JSONDecoder().decode([DrinkEntry].self, from: data)
+            allEntries.sort { $0.timestamp > $1.timestamp }
         } catch {
             AppLogger.store.error("Failed to load entries: \(error.localizedDescription)")
         }
@@ -590,14 +599,14 @@ class DrinkStore: ObservableObject {
 
                 if let timestamp = calendar.date(from: components), timestamp <= Date() {
                     let entry = DrinkEntry(type: type, timestamp: timestamp)
-                    entries.append(entry)
+                    allEntries.append(entry)
                 }
             }
         }
 
-        entries.sort { $0.timestamp > $1.timestamp }
+        allEntries.sort { $0.timestamp > $1.timestamp }
         saveEntries()
-        WatchConnectivityManager.shared.syncEntriesToWatch(entries)
+        WatchConnectivityManager.shared.syncEntriesToWatch(allEntries)
     }
     #endif
 
@@ -605,8 +614,8 @@ class DrinkStore: ObservableObject {
 
     /// Clear all local drink data (used for account deletion)
     func clearAllData() {
-        entries.removeAll()
+        allEntries.removeAll()
         saveEntries()
-        WatchConnectivityManager.shared.syncEntriesToWatch(entries)
+        WatchConnectivityManager.shared.syncEntriesToWatch(allEntries)
     }
 }

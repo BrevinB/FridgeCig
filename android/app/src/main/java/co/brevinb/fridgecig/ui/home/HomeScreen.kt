@@ -66,7 +66,6 @@ import co.brevinb.fridgecig.ui.UiState
 import co.brevinb.fridgecig.ui.components.DrinkRow
 import co.brevinb.fridgecig.ui.components.SectionCard
 import co.brevinb.fridgecig.ui.components.SectionHeader
-import co.brevinb.fridgecig.ui.history.EditEntryDialog
 import co.brevinb.fridgecig.ui.theme.FcColors
 import co.brevinb.fridgecig.ui.theme.LocalAppTheme
 import co.brevinb.fridgecig.ui.theme.composeColor
@@ -80,7 +79,7 @@ import java.util.Locale
 fun HomeScreen(state: UiState, vm: AppViewModel, onAdd: () -> Unit, onShowPaywall: () -> Unit) {
     var editing by remember { mutableStateOf<DrinkEntry?>(null) }
     val today = LocalDate.now()
-    val todays = state.entries.filter { it.day() == today }
+    val todays = state.allEntries.filter { it.day() == today }
     val showUpsell = !state.isPremium && state.stats.allTimeCount >= 5 &&
         !state.settings.upsellDrinkTriggerShown && state.settings.canShowUpsellToday
 
@@ -140,8 +139,7 @@ fun HomeScreen(state: UiState, vm: AppViewModel, onAdd: () -> Unit, onShowPaywal
     }
 
     editing?.let { entry ->
-        EditEntryDialog(entry, state.metric, onDismiss = { editing = null }, onSave = { vm.update(it); editing = null },
-            onDelete = { vm.delete(entry); editing = null })
+        co.brevinb.fridgecig.ui.history.EntryEditor(state, vm, entry, onClose = { editing = null }, onShowPaywall = onShowPaywall)
     }
 }
 

@@ -17,6 +17,10 @@ data class DrinkEntry(
     val photoFilename: String? = null,
     /** Two-letter state code, only meaningful for America 250 mini cans. */
     val stateCode: String? = null,
+    /** What this one drink cost, if different from its type's default price (Pro). */
+    val price: Double? = null,
+    /** Where it came from (Restaurant Guide place name), for fountain drinks. */
+    val placeName: String? = null,
     /** When the entry was actually created, for the audit trail. Never edited. */
     val createdAt: Instant = Instant.now(),
 ) {

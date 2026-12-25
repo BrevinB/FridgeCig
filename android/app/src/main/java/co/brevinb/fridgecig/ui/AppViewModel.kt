@@ -18,7 +18,10 @@ import co.brevinb.fridgecig.model.StateCanRecord
 import co.brevinb.fridgecig.model.VolumeUnit
 import co.brevinb.fridgecig.purchases.Plan
 import co.brevinb.fridgecig.purchases.PurchaseService
+import co.brevinb.fridgecig.logic.RegularCokeShame
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +32,10 @@ import java.time.Instant
 
 data class UiState(
     val loaded: Boolean = false,
+    /** Counted drinks (no Regular Coke): stats, streaks and badges. */
     val entries: List<DrinkEntry> = emptyList(),
+    /** Every drink, Regular Coke included: History and Today's list. */
+    val allEntries: List<DrinkEntry> = emptyList(),
     val settings: Settings = Settings(),
     val stats: DrinkStats = DrinkStats.from(emptyList()),
     val streak: Int = 0,
@@ -41,9 +47,12 @@ data class UiState(
     val metric: Boolean get() = settings.usesMetric
     val brand: BeverageBrand get() = settings.defaultBrand
     val mostRecent: DrinkEntry? get() = entries.firstOrNull()
+    val strayCount: Int get() = allEntries.size - entries.size
 
     val allBadges: List<Badge>
-        get() = BadgeDefinitions.all.map { b -> b.copy(unlockedAt = unlockedBadges[b.id]?.let(Instant::ofEpochMilli)) }
+        get() = BadgeDefinitions.all
+            .map { b -> b.copy(unlockedAt = unlockedBadges[b.id]?.let(Instant::ofEpochMilli)) }
+            .filter { !it.isSecret || it.isUnlocked }
 
     val collectedStateCount: Int get() = stateCans.values.count { it.isCollected }
 }
@@ -57,16 +66,18 @@ class AppViewModel : ViewModel() {
     val badgeUnlocks = drinks.badgeUnlocks
 
     val state: StateFlow<UiState> = combine(
-        drinks.entries,
+        drinks.allEntries,
         settingsRepo.settings,
         settingsRepo.unlockedBadges,
         settingsRepo.stateCans,
         purchases.isPremium,
-    ) { entries, settings, badges, cans, premium ->
+    ) { all, settings, badges, cans, premium ->
+        val entries = all.filter { it.brand.countsTowardStats }
         val streak = Streaks.streakDays(entries, settings.usedFreezeDates)
         UiState(
             loaded = true,
             entries = entries,
+            allEntries = all,
             settings = settings,
             stats = DrinkStats.from(entries),
             streak = streak,
@@ -84,8 +95,25 @@ class AppViewModel : ViewModel() {
         viewModelScope.launch { purchases.refresh() }
     }
 
-    suspend fun addDrink(drink: NewDrink): Pair<EntryValidator.Result, DrinkEntry?> =
-        drinks.addDrink(drink).also { (_, entry) -> entry?.let { container.social.postDrink(it) } }
+    private val _strayRoasts = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    /** What to say after someone logs a Regular Coke. */
+    val strayRoasts: SharedFlow<String> = _strayRoasts
+
+    /** `confess`: post a Regular Coke photo to the Global feed. Otherwise it never leaves the phone. */
+    suspend fun addDrink(drink: NewDrink, confess: Boolean = false): Pair<EntryValidator.Result, DrinkEntry?> =
+        drinks.addDrink(drink).also { (_, entry) ->
+            when {
+                entry == null -> Unit
+                entry.brand.isRegularCoke && confess && entry.photoFilename != null -> {
+                    container.social.postDrink(entry, drinks.photoFile(entry.photoFilename))
+                    _strayRoasts.tryEmit(RegularCokeShame.CONFESSED_LINE)
+                }
+                // Regular Coke stays between you and the fridge: no feed post.
+                entry.brand.isRegularCoke ->
+                    _strayRoasts.tryEmit(RegularCokeShame.roast(drinks.allSnapshot().count { it.brand.isRegularCoke }))
+                else -> container.social.postDrink(entry, entry.photoFilename?.let(drinks::photoFile))
+            }
+        }
 
     fun update(entry: DrinkEntry) = viewModelScope.launch { drinks.update(entry) }
     fun delete(entry: DrinkEntry) = viewModelScope.launch {
@@ -101,6 +129,7 @@ class AppViewModel : ViewModel() {
     fun setBrand(brand: BeverageBrand) = viewModelScope.launch { settingsRepo.setBrand(brand) }
     fun setVolumeUnit(unit: VolumeUnit) = viewModelScope.launch { settingsRepo.setVolumeUnit(unit); drinks.afterChange() }
     fun setTheme(theme: AppTheme) = viewModelScope.launch { settingsRepo.setTheme(theme) }
+    fun setPrices(prices: Map<String, Double>) = viewModelScope.launch { settingsRepo.setPrices(prices) }
     fun completeOnboarding(brand: BeverageBrand) = viewModelScope.launch {
         settingsRepo.setBrand(brand)
         settingsRepo.completeOnboarding()

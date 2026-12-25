@@ -7,6 +7,7 @@ struct DebugSection: View {
     @EnvironmentObject var badgeStore: BadgeStore
     @EnvironmentObject var activityService: ActivityFeedService
     @EnvironmentObject var friendService: FriendConnectionService
+    @EnvironmentObject var globalFeedService: GlobalFeedService
     @EnvironmentObject var identityService: IdentityService
     @EnvironmentObject var cloudKitManager: CloudKitManager
     @EnvironmentObject var purchaseService: PurchaseService
@@ -283,6 +284,15 @@ struct DebugSection: View {
             }
 
             Button {
+                globalFeedService.addFakeItems()
+            } label: {
+                HStack {
+                    Image(systemName: "globe").foregroundColor(.teal)
+                    Text("Populate Fake Global Feed")
+                }
+            }
+
+            Button {
                 simulateFriendRequests()
             } label: {
                 HStack {
@@ -359,10 +369,21 @@ struct DebugSection: View {
                         .foregroundColor(.secondary)
                 }
             }
+
+            if globalFeedService.isUsingFakeData {
+                HStack {
+                    Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                    Text("Fake Global feed active").foregroundColor(.green)
+                    Spacer()
+                    Text("\(globalFeedService.items.count) photos")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
         } header: {
             Text("Debug")
         } footer: {
-            Text("Populate fake friends and activity feed for testing. Data is local only, resets on app restart.")
+            Text("Populate fake friends, activity and Global feed photos for testing. Data is local only, resets on app restart.")
         }
     }
 
@@ -397,6 +418,7 @@ struct DebugSection: View {
         friendService.clearFakeFriends()
         friendService.clearFakePendingRequests()
         activityService.clearTestActivities()
+        Task { await globalFeedService.clearFakeItems() }
     }
 
     private func simulateFriendRequests() {

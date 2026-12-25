@@ -190,7 +190,7 @@ struct FriendDetailView: View {
 
                 Spacer()
 
-                Text("\(friend.earnedBadgeIDs.count)/\(BadgeDefinitions.all.count)")
+                Text("\(friend.earnedBadgeIDs.filter { $0 != Badge.relapseID }.count)/\(BadgeDefinitions.all.filter { !$0.isSecret }.count)")
                     .font(.caption)
                     .foregroundColor(.dietCokeDarkSilver)
             }

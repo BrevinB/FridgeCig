@@ -136,7 +136,7 @@ struct DietCokeTrackerApp: App {
 
                     // Sync subscription status and drink entries to Apple Watch
                     WatchConnectivityManager.shared.sendSubscriptionStatus(purchaseService.isPremium)
-                    WatchConnectivityManager.shared.syncEntriesToWatch(store.entries)
+                    WatchConnectivityManager.shared.syncEntriesToWatch(store.allEntries)
 
                     // Configure theme manager with purchase service
                     themeManager.configure(purchaseService: purchaseService)

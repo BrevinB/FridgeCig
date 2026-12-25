@@ -108,6 +108,11 @@ enum TelemetryService {
         signal("Guide.opened", parameters: ["source": source])
     }
 
+    /// The Today card offering to turn on location: "tapped" or "dismissed".
+    static func guideInvite(_ action: String) {
+        signal("Guide.todayInvite", parameters: ["action": action])
+    }
+
     /// Someone tapped a locked Pro preview.
     static func proGateTapped(_ feature: String) {
         signal("Pro.gateTapped", parameters: ["feature": feature])
@@ -197,6 +202,16 @@ enum TelemetryService {
 
     static func socialSectionViewed(_ section: String) {
         signal("Social.sectionViewed", parameters: ["section": section])
+    }
+
+    /// `source`: "today" (See All on the Today tab) or "social".
+    static func globalFeedOpened(source: String) {
+        signal("GlobalFeed.opened", parameters: ["source": source])
+    }
+
+    /// `source`: "today" (straight from the Today tab), "todaySeeAll" or "social". Position 0 is the newest.
+    static func globalPhotoOpened(source: String, position: Int) {
+        signal("GlobalFeed.photoOpened", parameters: ["source": source, "position": String(position)])
     }
 
     static func leaderboardViewed(scope: LeaderboardScope, category: LeaderboardCategory) {
