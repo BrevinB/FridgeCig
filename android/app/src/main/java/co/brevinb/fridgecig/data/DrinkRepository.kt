@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.data
 
+import co.brevinb.fridgecig.Telemetry
 import android.net.Uri
 import co.brevinb.fridgecig.logic.BadgeEngine
 import co.brevinb.fridgecig.logic.EntryValidator
@@ -65,6 +66,7 @@ class DrinkRepository(
 
     suspend fun addDrink(drink: NewDrink, now: Instant = Instant.now()): Pair<EntryValidator.Result, DrinkEntry?> {
         val existing = allSnapshot()
+        val streakBefore = currentStreak()
         val metric = settings.current().usesMetric
         val result = EntryValidator.validateNewEntry(drink.type, drink.customOunces, existing, metric, drink.timestamp, now)
         if (!result.isValid) return result to null
@@ -88,6 +90,7 @@ class DrinkRepository(
         dao.insert(DrinkEntryEntity.from(entry))
         if (stateCode != null) collectStateCan(stateCode, photoName)
         afterChange()
+        currentStreak().let { if (it != streakBefore) Telemetry.streakReached(it) }
         return result to entry
     }
 
@@ -95,7 +98,10 @@ class DrinkRepository(
     suspend fun quickAdd(type: DrinkType = DrinkType.REGULAR_CAN): EntryValidator.Result {
         val brand = settings.current().defaultBrand
         val last = snapshot().maxByOrNull { it.timestamp }
-        return addDrink(NewDrink(type = last?.type ?: type, brand = last?.brand ?: brand)).first
+        val (result, entry) = addDrink(NewDrink(type = last?.type ?: type, brand = last?.brand ?: brand))
+        // Widget logs aren't posted to the feed.
+        if (entry != null) Telemetry.drinkLogged(entry, "Only Me", snapshot().size, source = "widget")
+        return result
     }
 
     suspend fun update(entry: DrinkEntry) {
@@ -114,6 +120,8 @@ class DrinkRepository(
         photos.deleteAll()
         afterChange()
     }
+
+    private suspend fun currentStreak() = Streaks.streakDays(snapshot(), settings.current().usedFreezeDates)
 
     // State cans
 

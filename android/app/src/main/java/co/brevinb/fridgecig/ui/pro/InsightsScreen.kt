@@ -64,7 +64,7 @@ private fun DayOfWeek.full() = getDisplayName(TextStyle.FULL, Locale.getDefault(
 fun InsightsSection(state: UiState, onShowPaywall: () -> Unit, onOpen: () -> Unit) {
     val insights = remember(state.entries) { DrinkInsights(state.entries) }
     ProSectionCard("Deeper Stats", Icons.Filled.ShowChart, InsightsIndigo) {
-        ProGate(state.isPremium, "Deeper Stats", onShowPaywall) {
+        ProGate(state.isPremium, "Deeper Stats", "insights", onShowPaywall) {
             Column(Modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 YearHeatMap(insights.dayCounts, Modifier.fillMaxWidth().height(96.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

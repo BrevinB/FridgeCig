@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.ui
 
+import co.brevinb.fridgecig.Telemetry
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -107,7 +108,10 @@ fun FridgeCigRoot(vm: AppViewModel = viewModel()) {
                         RootTab.entries.forEach { t ->
                             NavigationBarItem(
                                 selected = tab == t,
-                                onClick = { tab = t },
+                                onClick = {
+                                    if (tab != t) Telemetry.tabSelected(t.name.lowercase())
+                                    tab = t
+                                },
                                 icon = { Icon(t.icon, null) },
                                 label = { Text(t.label) },
                             )
@@ -128,6 +132,7 @@ fun FridgeCigRoot(vm: AppViewModel = viewModel()) {
         }
 
         if (showAdd) {
+            LaunchedEffect(Unit) { Telemetry.addDrinkOpened() }
             AddDrinkSheet(
                 state = state,
                 vm = vm,

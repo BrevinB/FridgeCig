@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.ui.pro
 
+import co.brevinb.fridgecig.Telemetry
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,7 +39,7 @@ import co.brevinb.fridgecig.ui.theme.FcColors
  * thing with an unlock button, so they know what they'd get. Matches iOS ProGate.
  */
 @Composable
-fun ProGate(isPremium: Boolean, title: String, onUnlock: () -> Unit, content: @Composable () -> Unit) {
+fun ProGate(isPremium: Boolean, title: String, feature: String, onUnlock: () -> Unit, content: @Composable () -> Unit) {
     if (isPremium) {
         content()
         return
@@ -50,7 +51,7 @@ fun ProGate(isPremium: Boolean, title: String, onUnlock: () -> Unit, content: @C
             Modifier.clearAndSetSemantics { }
                 .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(8.dp) else Modifier.alpha(0.15f)),
         ) { content() }
-        Box(Modifier.matchParentSize().clickable(onClick = onUnlock), contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize().clickable { Telemetry.proGateTapped(feature); onUnlock() }, contentAlignment = Alignment.Center) {
             Column(
                 Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)).padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.ui.guide
 
+import co.brevinb.fridgecig.Telemetry
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,6 +96,7 @@ fun GuideScreen(state: UiState, onShowPaywall: () -> Unit) {
     var showMyReports by remember { mutableStateOf(false) }
     var showIntro by rememberSaveable { mutableStateOf(true) }
     var savedMessage by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { Telemetry.guideOpened() }
 
     val here = location.coordinate
     LaunchedEffect(Unit) { guide.loadChains() }
@@ -169,7 +171,7 @@ fun GuideScreen(state: UiState, onShowPaywall: () -> Unit) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Near You", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { if (state.isPremium) showMyReports = true else onShowPaywall() }) {
+                        TextButton(onClick = { if (state.isPremium) showMyReports = true else { Telemetry.proGateTapped("allyMap"); onShowPaywall() } }) {
                             Text("My Reports  "); if (!state.isPremium) ProPill()
                         }
                     }
@@ -267,7 +269,7 @@ private fun FullGuideMap(state: UiState, here: Pair<Double, Double>?, onShowPayw
                                         val locked = i > 0 && !state.isPremium
                                         SegmentedButton(
                                             selected = filter == i,
-                                            onClick = { if (locked) onShowPaywall() else filter = i },
+                                            onClick = { if (locked) { Telemetry.proGateTapped("allyMap"); onShowPaywall() } else filter = i },
                                             shape = SegmentedButtonDefaults.itemShape(i, 3),
                                             icon = { if (locked) Icon(Icons.Filled.Lock, null, Modifier.size(14.dp)) },
                                         ) { Text(label, maxLines = 1) }
@@ -289,7 +291,7 @@ private fun FullGuideMap(state: UiState, here: Pair<Double, Double>?, onShowPayw
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             } else if (outside) {
-                                Button(onClick = onShowPaywall, modifier = Modifier.fillMaxWidth()) {
+                                Button(onClick = { Telemetry.proGateTapped("allyMap"); onShowPaywall() }, modifier = Modifier.fillMaxWidth()) {
                                     Icon(Icons.Filled.Lock, null); Text("  Browse other cities with Pro")
                                 }
                             }

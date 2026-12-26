@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -69,5 +70,11 @@
         <receiver
             android:name=".notifications.StreakReminderReceiver"
             android:exported="false" />
+
+        <!-- Telemetry.kt starts the SDK itself; without this it logs an error on every launch. -->
+        <provider
+            android:name="com.telemetrydeck.sdk.TelemetryDeckInitProvider"
+            android:authorities="${applicationId}.TelemetryDeckInitProvider"
+            tools:node="remove" />
     </application>
 </manifest>

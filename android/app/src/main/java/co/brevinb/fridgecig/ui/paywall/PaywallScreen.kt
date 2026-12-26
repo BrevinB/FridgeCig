@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.ui.paywall
 
+import co.brevinb.fridgecig.Telemetry
 import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.BorderStroke
@@ -75,7 +76,12 @@ fun PaywallScreen(state: UiState, vm: AppViewModel, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
 
-    LaunchedEffect(Unit) { vm.loadPlans() }
+    val highlight = remember { Telemetry.takeHighlight() }
+
+    LaunchedEffect(Unit) {
+        if (!state.isPremium) Telemetry.paywallViewed(highlight)
+        vm.loadPlans()
+    }
     LaunchedEffect(plans) { if (selected == null) selected = plans.firstOrNull { it.kind == Plan.Kind.ANNUAL } ?: plans.firstOrNull() }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -140,10 +146,20 @@ fun PaywallScreen(state: UiState, vm: AppViewModel, onDismiss: () -> Unit) {
                         val act = activity ?: return@Button
                         busy = true
                         scope.launch {
+                            val name = plan.kind.name.lowercase() // monthly, annual, lifetime: same as iOS
+                            Telemetry.purchaseStarted(name, plan.productID, highlight)
+                            fun finished(result: String, reason: String? = null) =
+                                Telemetry.purchaseFinished(result, name, plan.productID, highlight, reason)
                             when (val o = vm.purchase(act, plan)) {
-                                PurchaseService.Outcome.Purchased -> onDismiss()
-                                PurchaseService.Outcome.Cancelled -> Unit
-                                is PurchaseService.Outcome.Failed -> message = o.message
+                                PurchaseService.Outcome.Purchased -> {
+                                    finished(if (vm.purchases.isPremium.value) "completed" else "pending")
+                                    onDismiss()
+                                }
+                                PurchaseService.Outcome.Cancelled -> finished("cancelled")
+                                is PurchaseService.Outcome.Failed -> {
+                                    finished("failed", o.code)
+                                    message = o.message
+                                }
                             }
                             busy = false
                         }
@@ -166,7 +182,9 @@ fun PaywallScreen(state: UiState, vm: AppViewModel, onDismiss: () -> Unit) {
                 TextButton(onClick = {
                     busy = true
                     scope.launch {
-                        message = vm.restore().fold(
+                        val restored = vm.restore()
+                        Telemetry.restoreFinished(restored.fold({ if (it) "restored" else "nothingFound" }, { "failed" }), highlight)
+                        message = restored.fold(
                             onSuccess = { if (it) { onDismiss(); null } else "No active Pro purchase found for this Google account." },
                             onFailure = { it.message ?: "Restore failed." },
                         )

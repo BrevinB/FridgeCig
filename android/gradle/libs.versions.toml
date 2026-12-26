@@ -17,6 +17,7 @@ revenuecat = "10.28.1"
 supabase = "3.6.0"
 ktor = "3.4.3"
 maplibre = "13.8.0"
+telemetrydeck = "7.4.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -48,6 +49,7 @@ supabase-storage = { module = "io.github.jan-tennert.supabase:storage-kt" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 revenuecat = { module = "com.revenuecat.purchases:purchases", version.ref = "revenuecat" }
 maplibre = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
+telemetrydeck = { module = "com.telemetrydeck:kotlin-sdk", version.ref = "telemetrydeck" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

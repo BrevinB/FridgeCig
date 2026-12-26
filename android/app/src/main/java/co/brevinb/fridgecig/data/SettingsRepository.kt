@@ -95,7 +95,9 @@ class SettingsRepository(private val context: Context) {
         it[Keys.upsellDrinkShown] = true
         it[Keys.lastUpsellDay] = LocalDate.now().toString()
     }
-    suspend fun incrementLaunchCount() = store.edit { it[Keys.launchCount] = (it[Keys.launchCount] ?: 0) + 1 }
+    /** Counts one app open and returns the new total. */
+    suspend fun incrementLaunchCount(): Long =
+        store.edit { it[Keys.launchCount] = (it[Keys.launchCount] ?: 0) + 1 }[Keys.launchCount] ?: 1
 
     // Streak freezes
 

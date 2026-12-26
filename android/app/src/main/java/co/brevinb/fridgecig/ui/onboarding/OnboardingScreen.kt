@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.ui.onboarding
 
+import co.brevinb.fridgecig.Telemetry
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,11 @@ fun OnboardingScreen(onFinish: (BeverageBrand, DrinkType?) -> Unit) {
     var step by remember { mutableStateOf(0) }
     var brand by remember { mutableStateOf(BeverageBrand.DIET_COKE) }
     var usual by remember { mutableStateOf<DrinkType?>(null) }
+    LaunchedEffect(Unit) { Telemetry.onboardingStarted() }
+    fun finish(type: DrinkType?) {
+        Telemetry.onboardingCompleted(brand, type, loggedFirstDrink = type != null)
+        onFinish(brand, type)
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -79,7 +86,7 @@ fun OnboardingScreen(onFinish: (BeverageBrand, DrinkType?) -> Unit) {
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = { step = 1 }, modifier = Modifier.fillMaxWidth().height(52.dp),
+                Button(onClick = { step = 1; Telemetry.onboardingPageViewed(1) }, modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = brand.composeColor(), contentColor = Color.White)) { Text("Next") }
             } else {
                 Text("What's your usual?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
@@ -103,9 +110,9 @@ fun OnboardingScreen(onFinish: (BeverageBrand, DrinkType?) -> Unit) {
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = { onFinish(brand, usual) }, enabled = usual != null, modifier = Modifier.fillMaxWidth().height(52.dp),
+                Button(onClick = { finish(usual) }, enabled = usual != null, modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = brand.composeColor(), contentColor = Color.White)) { Text("Log my first one") }
-                TextButton(onClick = { onFinish(brand, null) }) { Text("Skip for now") }
+                TextButton(onClick = { finish(null) }) { Text("Skip for now") }
             }
         }
     }

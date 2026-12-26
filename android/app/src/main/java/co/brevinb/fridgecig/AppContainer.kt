@@ -46,7 +46,12 @@ class AppContainer(context: Context) {
     )
 
     init {
-        scope.launch { drinks.badgeUnlocks.collect { if (!it.isSecret) social.postBadge(it) } }
+        scope.launch {
+            drinks.badgeUnlocks.collect {
+                Telemetry.badgeUnlocked(it)
+                if (!it.isSecret) social.postBadge(it)
+            }
+        }
         scope.launch { social.friends.collect { if (it.isNotEmpty()) drinks.checkFriendBadges(it.size) } }
     }
 

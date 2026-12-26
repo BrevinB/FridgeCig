@@ -45,7 +45,7 @@ private fun YearMonth.title() = "${month.getDisplayName(TextStyle.FULL, Locale.g
 @Composable
 fun MonthlyRecapsSection(state: UiState, onShowPaywall: () -> Unit, onOpen: () -> Unit) {
     ProSectionCard("Monthly Recaps", Icons.Filled.EventRepeat, RecapOrange) {
-        ProGate(state.isPremium, "Monthly Recaps", onShowPaywall) {
+        ProGate(state.isPremium, "Monthly Recaps", "recaps", onShowPaywall) {
             Row(Modifier.clickable(onClick = onOpen), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Your month, wrapped", fontWeight = FontWeight.Bold)

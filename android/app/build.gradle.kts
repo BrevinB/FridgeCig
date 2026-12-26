@@ -33,7 +33,7 @@ android {
         applicationId = "co.brevinb.fridgecig"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
+        versionCode = 6
         versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "REVENUECAT_API_KEY", "\"$revenueCatApiKey\"")
@@ -120,6 +120,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.revenuecat)
     implementation(libs.maplibre)
+    implementation(libs.telemetrydeck)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

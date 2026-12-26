@@ -70,6 +70,6 @@ res/drawable/ic_*.xml   Generated from the iOS asset-catalog SVGs (stroke icons,
 3. ~~Store listing screenshots~~ done: `screenshots-android/final/` (5 phone shots, feature graphic, 512 icon).
    Rebuild with `.venv-aso/bin/python .aso-tools/android_compose.py`; recapture from a debug build after
    `adb shell am broadcast -a co.brevinb.fridgecig.debug.SEED_SCREENSHOTS -p co.brevinb.fridgecig`.
-4. Privacy policy update: Android stores data locally + Google backup; no analytics SDK yet
-   (TelemetryDeck has a Kotlin SDK if wanted).
+4. Analytics: `Telemetry.kt` sends the same TelemetryDeck events as iOS (debug builds send test
+   signals). Keep the privacy policy and Play's Data safety form in step with it.
 5. Social: see `docs/android/supabase-plan.md`.

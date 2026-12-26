@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.ui.share
 
+import co.brevinb.fridgecig.Telemetry
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,7 +77,7 @@ fun ShareCardDialog(
                         val locked = s.isPro && !isPremium && !allStylesFree
                         FilterChip(
                             selected = s == style,
-                            onClick = { if (locked) onShowPaywall() else style = s },
+                            onClick = { if (locked) { Telemetry.proGateTapped("shareStyles"); onShowPaywall() } else style = s },
                             label = { Text(s.title) },
                             trailingIcon = if (locked) { { Icon(Icons.Filled.Lock, "Pro") } } else null,
                         )

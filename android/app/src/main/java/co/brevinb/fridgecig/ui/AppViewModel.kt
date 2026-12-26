@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.ui
 
+import co.brevinb.fridgecig.Telemetry
 import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -102,6 +103,7 @@ class AppViewModel : ViewModel() {
     /** `confess`: post a Regular Coke photo to the Global feed. Otherwise it never leaves the phone. */
     suspend fun addDrink(drink: NewDrink, confess: Boolean = false): Pair<EntryValidator.Result, DrinkEntry?> =
         drinks.addDrink(drink).also { (_, entry) ->
+            if (entry != null) Telemetry.drinkLogged(entry, container.social.visibility(entry, confess), drinks.snapshot().size, source = "app")
             when {
                 entry == null -> Unit
                 entry.brand.isRegularCoke && confess && entry.photoFilename != null -> {
@@ -118,6 +120,7 @@ class AppViewModel : ViewModel() {
     fun update(entry: DrinkEntry) = viewModelScope.launch { drinks.update(entry) }
     fun delete(entry: DrinkEntry) = viewModelScope.launch {
         drinks.delete(entry)
+        Telemetry.drinkDeleted()
         container.social.deleteDrinkPost(entry.id)
     }
     fun deleteAllData() = viewModelScope.launch {

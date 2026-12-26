@@ -30,6 +30,7 @@ data class Plan(
     val freeTrial: String?,
     internal val pkg: Package,
 ) {
+    val productID: String get() = pkg.product.id
     enum class Kind(val title: String) { MONTHLY("Monthly"), ANNUAL("Yearly"), LIFETIME("Lifetime") }
 }
 
@@ -78,7 +79,7 @@ class PurchaseService(private val context: Context) {
     sealed interface Outcome {
         data object Purchased : Outcome
         data object Cancelled : Outcome
-        data class Failed(val message: String) : Outcome
+        data class Failed(val message: String, val code: String) : Outcome
     }
 
     suspend fun purchase(activity: Activity, plan: Plan): Outcome = try {
@@ -86,7 +87,7 @@ class PurchaseService(private val context: Context) {
         update(result.customerInfo)
         Outcome.Purchased
     } catch (e: PurchasesTransactionException) {
-        if (e.userCancelled) Outcome.Cancelled else Outcome.Failed(e.error.message)
+        if (e.userCancelled) Outcome.Cancelled else Outcome.Failed(e.error.message, e.error.code.name)
     }
 
     /** True if restoring found an active Pro entitlement. */

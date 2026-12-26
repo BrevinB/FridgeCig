@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.guide
 
+import co.brevinb.fridgecig.Telemetry
 import android.util.Log
 import co.brevinb.fridgecig.social.SocialService
 import io.github.jan.supabase.postgrest.from
@@ -216,7 +217,7 @@ class GuideService(private val social: SocialService) {
     }
 
     /** Saves (or changes) your report and refreshes the counts. Returns the place id. */
-    suspend fun submitReport(candidate: GuideCandidate, pour: DietPour, claimedDietCoke: Boolean = false, note: String? = null): String {
+    suspend fun submitReport(candidate: GuideCandidate, pour: DietPour, claimedDietCoke: Boolean = false, note: String? = null, source: String = "guide"): String {
         social.ensureSession() ?: throw IllegalStateException(OFFLINE)
         val id = client.postgrest.rpc(
             "submit_place_report",
@@ -230,6 +231,7 @@ class GuideService(private val social: SocialService) {
                 p_note = note?.trim()?.takeIf { it.isNotEmpty() },
             ),
         ).data.trim().trim('"')
+        Telemetry.restaurantReported(pour.raw, source)
         loadNearby(candidate.latitude, candidate.longitude, force = true)
         return id
     }

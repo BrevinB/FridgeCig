@@ -18,7 +18,6 @@ class FridgeCigApp : Application() {
 
         container.scope.launch {
             val c = container
-            c.settings.incrementLaunchCount()
             val isPremium = c.purchases.isPremium.first()
             c.settings.grantMonthlyFreezesIfNeeded(isPremium)
             // Spend a freeze on yesterday if that's the only thing between the person and a broken streak.

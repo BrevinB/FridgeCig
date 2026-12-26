@@ -369,7 +369,7 @@ fun AddDrinkSheet(state: UiState, vm: AppViewModel, initialType: DrinkType?, onD
                         if (result.isValid && verifyPlace && verified != null && brand == BeverageBrand.DIET_COKE && category.isRestaurant) {
                             // Fire and forget: a failed verify shouldn't block the log.
                             co.brevinb.fridgecig.FridgeCigApp.instance.container.scope.launch {
-                                runCatching { co.brevinb.fridgecig.FridgeCigApp.instance.container.guide.submitReport(verified, co.brevinb.fridgecig.guide.DietPour.DIET_COKE) }
+                                runCatching { co.brevinb.fridgecig.FridgeCigApp.instance.container.guide.submitReport(verified, co.brevinb.fridgecig.guide.DietPour.DIET_COKE, source = "addDrink") }
                             }
                         }
                         if (result.isValid) {

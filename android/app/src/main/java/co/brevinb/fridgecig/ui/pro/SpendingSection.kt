@@ -54,7 +54,7 @@ val SpendingGreen = Color(0xFF34C759)
 fun SpendingSection(state: UiState, vm: AppViewModel, onShowPaywall: () -> Unit) {
     var showPrices by remember { mutableStateOf(false) }
     ProSectionCard("Spending", Icons.Filled.AttachMoney, SpendingGreen) {
-        ProGate(state.isPremium, "Spending Tracker", onShowPaywall) {
+        ProGate(state.isPremium, "Spending Tracker", "spending", onShowPaywall) {
             if (state.settings.prices.isNotEmpty() || state.entries.any { it.price != null }) {
                 SpendingSummaryView(state) { showPrices = true }
             } else {

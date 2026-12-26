@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.social
 
+import co.brevinb.fridgecig.Telemetry
 import android.content.Context
 import android.util.Log
 import co.brevinb.fridgecig.model.Badge
@@ -191,6 +192,7 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
         val saved = scope.async { mirrorNow(p) }.await()
         if (saved != null) {
             saveLocal(saved)
+            Telemetry.profileCreated()
             return null
         }
         return _error.value.also { _error.value = null } ?: "Couldn't reach the server. Check your connection."
@@ -368,6 +370,7 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
         if (target.id == me) return "That's your own code."
         return try {
             client.from("friend_connections").insert(NewConnection(me, target.id))
+            Telemetry.friendRequestSent()
             refreshFriends()
             null
         } catch (e: PostgrestRestException) {
@@ -379,6 +382,7 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
 
     suspend fun accept(connectionId: String) = mutate("accept") {
         client.from("friend_connections").update({ set("status", "accepted") }) { filter { eq("id", connectionId) } }
+        Telemetry.friendRequestAccepted()
     }
 
     /** Unfriend, decline or cancel. */
@@ -531,6 +535,7 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
         }
         _feed.value = update(_feed.value)
         _global.value = update(_global.value)
+        if (reaction != null) Telemetry.reactionSent(reaction.raw, isGlobal = item.isGlobalPhoto)
         runCatching {
             client.from("cheers").delete { filter { eq("activity_id", item.id); eq("user_id", me) } }
             if (reaction != null) {
@@ -580,6 +585,16 @@ class SocialService(context: Context, private val scope: CoroutineScope) {
     }
 
     // Posting (payload keys match the iOS ActivityPayload so both apps can read each other's posts)
+
+    /** Who `postDrink` would show this to, as iOS `PostVisibility` raw values. */
+    fun visibility(entry: DrinkEntry, confess: Boolean): String {
+        val p = _profile.value
+        return when {
+            p == null || !p.shareDrinks || (entry.brand.isRegularCoke && !confess) -> "Only Me"
+            entry.photoFilename != null && p.sharePhotosGlobally -> "Public"
+            else -> "Friends"
+        }
+    }
 
     /** `photo` is the drink's stored photo; with Global sharing on it goes to the Global feed. */
     fun postDrink(entry: DrinkEntry, photo: File? = null) {

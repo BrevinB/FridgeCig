@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.ui.social
 
+import co.brevinb.fridgecig.Telemetry
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -223,6 +224,15 @@ private fun SocialHome(state: UiState, vm: SocialViewModel, me: LocalProfile) {
     val requests by vm.requests.collectAsState()
     val incoming = requests.count { it.incoming }
 
+    val boardScope by vm.scope.collectAsState()
+    val boardPeriod by vm.period.collectAsState()
+    LaunchedEffect(tab, boardScope, boardPeriod) {
+        if (tab == SocialTab.LEADERBOARD) Telemetry.leaderboardViewed(boardScope, boardPeriod)
+    }
+    LaunchedEffect(tab, feedScope) {
+        if (tab == SocialTab.FEED && feedScope == FeedScope.GLOBAL) Telemetry.globalFeedOpened()
+    }
+
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -249,7 +259,10 @@ private fun SocialHome(state: UiState, vm: SocialViewModel, me: LocalProfile) {
                     SocialTab.entries.forEach { t ->
                         Tab(
                             selected = tab == t,
-                            onClick = { tab = t },
+                            onClick = {
+                                if (tab != t) Telemetry.socialSectionViewed(t.label)
+                                tab = t
+                            },
                             text = { Text(if (t == SocialTab.FRIENDS && incoming > 0) "${t.label} ($incoming)" else t.label) },
                         )
                     }
@@ -297,7 +310,7 @@ private fun MyCard(me: LocalProfile) {
             IconButton(onClick = { clipboard.setText(AnnotatedString(me.friendCode)) }) {
                 Icon(Icons.Filled.ContentCopy, "Copy code")
             }
-            IconButton(onClick = { shareInvite(context, me) }) { Icon(Icons.Filled.Share, "Share code") }
+            IconButton(onClick = { shareInvite(context, me, "profile") }) { Icon(Icons.Filled.Share, "Share code") }
         }
     }
 }
@@ -596,7 +609,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.friends(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                     Spacer(Modifier.size(12.dp))
-                    Button(onClick = { shareInvite(context, me) }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { shareInvite(context, me, "emptyFriends") }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Share, null)
                         Spacer(Modifier.width(8.dp))
                         Text("Invite Friends")
@@ -975,7 +988,8 @@ private fun inviteText(me: LocalProfile): String {
     return "Add me on FridgeCig 🥤 My friend code is ${me.friendCode}\n$url"
 }
 
-private fun shareInvite(context: android.content.Context, me: LocalProfile) {
+private fun shareInvite(context: android.content.Context, me: LocalProfile, source: String) {
+    Telemetry.inviteShared(source)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, inviteText(me))
@@ -1070,6 +1084,7 @@ private fun ReactionRow(item: FeedItem, vm: SocialViewModel) {
 @Composable
 private fun InboxDialog(vm: SocialViewModel, onOpenFriends: () -> Unit, onOpenPost: (FeedItem) -> Unit, onDismiss: () -> Unit) {
     val entries by vm.inbox.collectAsState()
+    LaunchedEffect(Unit) { Telemetry.inboxOpened(vm.inbox.value.count { it.unread }) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Notifications") },
@@ -1139,7 +1154,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.globalGrid(vm: Social
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { GlobalTile(it, vm, Modifier.weight(1f)) { openPhoto(it) } }
+                    pair.forEach { GlobalTile(it, vm, Modifier.weight(1f)) { Telemetry.globalPhotoOpened(items.indexOf(it)); openPhoto(it) } }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }

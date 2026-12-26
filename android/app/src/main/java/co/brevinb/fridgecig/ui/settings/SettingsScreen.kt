@@ -1,5 +1,6 @@
 package co.brevinb.fridgecig.ui.settings
 
+import co.brevinb.fridgecig.Telemetry
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -72,6 +73,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onShowPaywall: () -> Unit) 
     var showTime by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        Telemetry.notificationPermissionResult(granted)
         if (granted) vm.setReminder(true, s.reminderMinuteOfDay)
     }
 
@@ -104,7 +106,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onShowPaywall: () -> Unit) 
                     val locked = t.isPremium && !state.isPremium
                     val selected = (if (state.isPremium) s.theme else AppTheme.CLASSIC) == t
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable { if (locked) onShowPaywall() else vm.setTheme(t) }) {
+                        modifier = Modifier.clickable { if (locked) { Telemetry.proGateTapped("themes"); onShowPaywall() } else vm.setTheme(t) }) {
                         Box(
                             Modifier.size(50.dp).clip(CircleShape).background(t.gradient())
                                 .then(if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier),
