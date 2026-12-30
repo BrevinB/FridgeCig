@@ -95,7 +95,7 @@ class IdentityService: ObservableObject {
             } else if let localIdentity = currentIdentity {
                 // Have local but not in cloud - sync up
                 do {
-                    try await saveIdentityToCloud(localIdentity)
+                    try await saveIdentityToCloudIfSpaceAllows(localIdentity)
                     await fetchOrCreateProfile()
                 } catch {
                     // Failed to sync, but still use local
@@ -133,8 +133,8 @@ class IdentityService: ObservableObject {
 
     /// Creates a new identity and its public profile. Requires iCloud: a profile that
     /// only exists on the device shows a friend code nobody can look up, so creation
-    /// fails (and nothing is kept) unless both the private identity record and the
-    /// public UserProfile record are saved.
+    /// fails (and nothing is kept) unless the public UserProfile record is saved. The
+    /// private identity record is also required, except when the user's iCloud is full.
     func createIdentity(displayName: String) async throws {
         error = nil
 
@@ -150,7 +150,7 @@ class IdentityService: ObservableObject {
         let identity = UserIdentity(displayName: displayName, friendCode: friendCode)
 
         do {
-            try await saveIdentityToCloud(identity)
+            try await saveIdentityToCloudIfSpaceAllows(identity)
         } catch {
             AppLogger.identity.error("Identity save failed during creation: \(error.localizedDescription)")
             self.error = .saveFailed(error)
@@ -299,6 +299,17 @@ class IdentityService: ObservableObject {
         let record = identity.toCKRecord()
         try await cloudKitManager.saveToPrivate(record)
         identityRecordID = record.recordID
+    }
+
+    /// Private records count against the user's own iCloud storage, but the public
+    /// profile doesn't, so a full iCloud shouldn't keep anyone off the leaderboard.
+    /// The identity stays on the device and `initialize()` retries on every launch.
+    private func saveIdentityToCloudIfSpaceAllows(_ identity: UserIdentity) async throws {
+        do {
+            try await saveIdentityToCloud(identity)
+        } catch let error as CKError where error.code == .quotaExceeded {
+            AppLogger.identity.warning("iCloud storage is full; keeping identity on device only for now")
+        }
     }
 
     private func fetchOrCreateProfile() async {
