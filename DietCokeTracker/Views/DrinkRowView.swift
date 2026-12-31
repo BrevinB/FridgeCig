@@ -204,14 +204,25 @@ struct EntryShareSheet: View {
     let entry: DrinkEntry
     @Binding var isPresented: Bool
     @EnvironmentObject private var purchaseService: PurchaseService
+    @EnvironmentObject private var activityService: ActivityFeedService
+    @State private var isReady = false
 
     var body: some View {
-        SharePreviewSheet(
-            content: entry,
-            isPresented: $isPresented,
-            isPremium: purchaseService.isPremium,
-            initialTheme: .classic
-        )
+        if isReady || !entry.hasPhoto || entry.sharePhoto != nil {
+            SharePreviewSheet(
+                content: entry,
+                isPresented: $isPresented,
+                isPremium: purchaseService.isPremium,
+                initialTheme: .classic
+            )
+        } else {
+            // The photo isn't on this phone: get the shared copy before opening the editor.
+            ProgressView("Getting your photo from iCloud…")
+                .task {
+                    _ = await activityService.restoreEntryPhoto(for: entry)
+                    isReady = true
+                }
+        }
     }
 }
 

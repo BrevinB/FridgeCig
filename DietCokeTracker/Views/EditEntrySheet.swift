@@ -13,6 +13,14 @@ struct EditEntrySheet: View {
     @State private var showCalendar = false
     @State private var showingShareSheet = false
     @EnvironmentObject private var purchaseService: PurchaseService
+    @EnvironmentObject private var activityService: ActivityFeedService
+    @State private var restoredPhoto: UIImage?
+    @State private var missingPhoto: MissingPhotoState = .loading
+
+    /// What to show for a photo that isn't on this phone.
+    private enum MissingPhotoState {
+        case loading, notShared, failed
+    }
 
     init(entry: DrinkEntry) {
         self.entry = entry
@@ -21,8 +29,52 @@ struct EditEntrySheet: View {
     }
 
     private var entryPhoto: UIImage? {
+        if let restoredPhoto { return restoredPhoto }
         guard let filename = entry.photoFilename else { return nil }
         return PhotoStorage.loadPhoto(filename: filename)
+    }
+
+    private func restorePhotoIfMissing() async {
+        guard entry.hasPhoto, entryPhoto == nil else { return }
+        missingPhoto = .loading
+        switch await activityService.restoreEntryPhoto(for: entry) {
+        case .restored(let image): restoredPhoto = image
+        case .notShared: missingPhoto = .notShared
+        case .failed: missingPhoto = .failed
+        }
+    }
+
+    private var missingPhotoCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "camera.fill")
+                    .foregroundColor(.dietCokeRed)
+                Text("Photo")
+                    .font(.headline)
+                    .foregroundColor(.dietCokeCharcoal)
+            }
+
+            switch missingPhoto {
+            case .loading:
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Getting your photo from iCloud…")
+                }
+            case .notShared:
+                Text("This photo isn't on this phone, and it wasn't shared, so there's no copy in iCloud.")
+            case .failed:
+                Text("Couldn't get your photo from iCloud.")
+                Button("Try Again") {
+                    Task { await restorePhotoIfMissing() }
+                }
+                .foregroundColor(.dietCokeRed)
+            }
+        }
+        .font(.subheadline)
+        .foregroundColor(.dietCokeDarkSilver)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .dietCokeCard()
     }
 
     private var accentColor: Color {
@@ -137,6 +189,8 @@ struct EditEntrySheet: View {
                         }
                         .padding()
                         .dietCokeCard()
+                    } else if entry.hasPhoto {
+                        missingPhotoCard
                     }
 
                     // Share section
@@ -317,6 +371,7 @@ struct EditEntrySheet: View {
                     .foregroundColor(.dietCokeRed)
                 }
             }
+            .task { await restorePhotoIfMissing() }
             .fullScreenCover(isPresented: $showingFullScreenPhoto) {
                 if let photo = entryPhoto {
                     FullScreenPhotoView(image: photo)
@@ -370,4 +425,5 @@ struct FullScreenPhotoView: View {
     EditEntrySheet(entry: DrinkEntry(type: .regularCan))
         .environmentObject(DrinkStore())
         .environmentObject(PurchaseService.shared)
+        .environmentObject(ActivityFeedService(cloudKitManager: CloudKitManager()))
 }

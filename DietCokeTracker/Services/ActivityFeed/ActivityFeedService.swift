@@ -30,6 +30,9 @@ class ActivityFeedService: ObservableObject {
     private var currentProfileEmoji: String?
     private var blockedUserIDs: Set<String> = []
     private var photoCache: [String: UIImage] = [:]
+    /// Drink entry ID → photo record, for posts a query by `entryID` can't find.
+    /// Filled by the first lookup that needs it.
+    private var olderPhotoRefs: [String: String]?
 
     init(cloudKitManager: CloudKitManager) {
         self.cloudKitManager = cloudKitManager
@@ -442,6 +445,70 @@ class ActivityFeedService: ObservableObject {
             AppLogger.activity.error("Failed to fetch photo: \(error.localizedDescription)")
             return nil
         }
+    }
+
+    // MARK: - Restoring entry photos
+
+    enum EntryPhotoRestore {
+        case restored(UIImage)
+        /// No post of this drink has a photo, so there is no copy to bring back.
+        case notShared
+        case failed
+    }
+
+    /// Drinks sync between phones, but their photo files don't. If this drink's photo was
+    /// shared, download that copy and save it back on this phone.
+    func restoreEntryPhoto(for entry: DrinkEntry) async -> EntryPhotoRestore {
+        guard let filename = entry.photoFilename else { return .notShared }
+        if let local = PhotoStorage.loadPhoto(filename: filename) { return .restored(local) }
+        guard let userID = currentUserID else { return .failed }
+
+        do {
+            guard let ref = try await sharedPhotoRef(entryID: entry.id.uuidString, userID: userID) else {
+                return .notShared
+            }
+            guard let image = await fetchPhoto(recordName: ref) else { return .failed }
+            _ = PhotoStorage.savePhoto(image, filename: filename)
+            return .restored(image)
+        } catch {
+            AppLogger.activity.error("Failed to restore entry photo: \(error.localizedDescription)")
+            return .failed
+        }
+    }
+
+    private func sharedPhotoRef(entryID: String, userID: String) async throws -> String? {
+        do {
+            let records = try await cloudKitManager.fetchFromPublic(
+                recordType: ActivityItem.recordType,
+                predicate: NSPredicate(format: "entryID == %@ AND userID == %@", entryID, userID),
+                limit: 5
+            )
+            if let ref = records.compactMap({ ActivityItem(from: $0)?.payload.photoURL }).first { return ref }
+        } catch let error as CKError where error.code == .invalidArguments {
+            // entryID isn't indexed in this environment: the read below still finds it.
+        }
+
+        // Older posts only have the entry ID inside their payload: read all of mine, once.
+        if let olderPhotoRefs { return olderPhotoRefs[entryID] }
+        var refs: [String: String] = [:]
+        var cursor: CKQueryOperation.Cursor?
+        repeat {
+            let page = try await cloudKitManager.fetchFromPublicWithCursor(
+                recordType: ActivityItem.recordType,
+                predicate: NSPredicate(format: "userID == %@", userID),
+                sortDescriptors: [NSSortDescriptor(key: "timestamp", ascending: false)],
+                limit: 200,
+                cursor: cursor
+            )
+            for record in page.records {
+                guard let payload = ActivityItem(from: record)?.payload,
+                      let id = payload.drinkEntryID, let ref = payload.photoURL else { continue }
+                refs[id] = ref
+            }
+            cursor = page.cursor
+        } while cursor != nil
+        olderPhotoRefs = refs
+        return refs[entryID]
     }
 
     private func postActivity(_ activity: ActivityItem, photo: UIImage? = nil) async {
