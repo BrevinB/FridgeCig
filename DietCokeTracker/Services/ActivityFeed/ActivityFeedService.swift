@@ -30,9 +30,8 @@ class ActivityFeedService: ObservableObject {
     private var currentProfileEmoji: String?
     private var blockedUserIDs: Set<String> = []
     private var photoCache: [String: UIImage] = [:]
-    /// Drink entry ID → photo record, for posts a query by `entryID` can't find.
-    /// Filled by the first lookup that needs it.
-    private var olderPhotoRefs: [String: String]?
+    /// Drink entry ID → photo record for all my posts. Filled by the first lookup that needs it.
+    private var allPhotoRefs: [String: String]?
 
     init(cloudKitManager: CloudKitManager) {
         self.cloudKitManager = cloudKitManager
@@ -457,18 +456,21 @@ class ActivityFeedService: ObservableObject {
     }
 
     /// Drinks sync between phones, but their photo files don't. If this drink's photo was
-    /// shared, download that copy and save it back on this phone.
-    func restoreEntryPhoto(for entry: DrinkEntry) async -> EntryPhotoRestore {
+    /// shared, download that copy and save it back on this phone. `inBulk` reads all my posts
+    /// once instead of looking each drink up.
+    func restoreEntryPhoto(for entry: DrinkEntry, inBulk: Bool = false) async -> EntryPhotoRestore {
         guard let filename = entry.photoFilename else { return .notShared }
         if let local = PhotoStorage.loadPhoto(filename: filename) { return .restored(local) }
         guard let userID = currentUserID else { return .failed }
 
         do {
-            guard let ref = try await sharedPhotoRef(entryID: entry.id.uuidString, userID: userID) else {
+            guard let ref = try await sharedPhotoRef(entryID: entry.id.uuidString, userID: userID, inBulk: inBulk) else {
                 return .notShared
             }
+            let wasCached = photoCache[ref] != nil
             guard let image = await fetchPhoto(recordName: ref) else { return .failed }
-            _ = PhotoStorage.savePhoto(image, filename: filename)
+            // On disk now, so a big export doesn't also hold every photo in memory.
+            if PhotoStorage.savePhoto(image, filename: filename), !wasCached { photoCache[ref] = nil }
             return .restored(image)
         } catch {
             AppLogger.activity.error("Failed to restore entry photo: \(error.localizedDescription)")
@@ -476,20 +478,11 @@ class ActivityFeedService: ObservableObject {
         }
     }
 
-    private func sharedPhotoRef(entryID: String, userID: String) async throws -> String? {
-        do {
-            let records = try await cloudKitManager.fetchFromPublic(
-                recordType: ActivityItem.recordType,
-                predicate: NSPredicate(format: "entryID == %@ AND userID == %@", entryID, userID),
-                limit: 5
-            )
-            if let ref = records.compactMap({ ActivityItem(from: $0)?.payload.photoURL }).first { return ref }
-        } catch let error as CKError where error.code == .invalidArguments {
-            // entryID isn't indexed in this environment: the read below still finds it.
-        }
+    private func sharedPhotoRef(entryID: String, userID: String, inBulk: Bool) async throws -> String? {
+        if !inBulk, let ref = try await postedPhotoRef(entryID: entryID, userID: userID) { return ref }
 
         // Older posts only have the entry ID inside their payload: read all of mine, once.
-        if let olderPhotoRefs { return olderPhotoRefs[entryID] }
+        if let allPhotoRefs { return allPhotoRefs[entryID] }
         var refs: [String: String] = [:]
         var cursor: CKQueryOperation.Cursor?
         repeat {
@@ -507,8 +500,22 @@ class ActivityFeedService: ObservableObject {
             }
             cursor = page.cursor
         } while cursor != nil
-        olderPhotoRefs = refs
+        allPhotoRefs = refs
         return refs[entryID]
+    }
+
+    private func postedPhotoRef(entryID: String, userID: String) async throws -> String? {
+        do {
+            let records = try await cloudKitManager.fetchFromPublic(
+                recordType: ActivityItem.recordType,
+                predicate: NSPredicate(format: "entryID == %@ AND userID == %@", entryID, userID),
+                limit: 5
+            )
+            return records.compactMap({ ActivityItem(from: $0)?.payload.photoURL }).first
+        } catch let error as CKError where error.code == .invalidArguments {
+            // entryID isn't indexed in this environment: reading all posts still finds it.
+            return nil
+        }
     }
 
     private func postActivity(_ activity: ActivityItem, photo: UIImage? = nil) async {
