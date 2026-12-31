@@ -97,6 +97,10 @@ class LogicTest {
     @Test fun specialEditionBadgeIdsMatchIos() {
         assertEquals("special_fifa_world_cup_2026", SpecialEdition.FIFA_2026.badgeId)
         assertEquals("special_k-wave", SpecialEdition.K_WAVE.badgeId)
+        // Shown as "Diet Coke Lime", but the saved value and badge id must not move.
+        assertEquals("Diet Coke Lime", SpecialEdition.RETRO_LIME.toBadge().title)
+        assertEquals("Retro Lime", SpecialEdition.RETRO_LIME.raw)
+        assertEquals("special_retro_lime", SpecialEdition.RETRO_LIME.badgeId)
         assertTrue(BadgeDefinitions.byId.containsKey("special_america_250"))
     }
 

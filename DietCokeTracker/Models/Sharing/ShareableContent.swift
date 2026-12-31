@@ -187,7 +187,7 @@ extension DrinkEntry: ShareableContent {
 
         // Add special edition if available
         if let special = specialEdition {
-            stats.append(ShareStat(label: "Edition", value: special.rawValue, icon: "sparkles"))
+            stats.append(ShareStat(label: "Edition", value: special.displayName, icon: "sparkles"))
         }
 
         return stats

@@ -54,7 +54,7 @@ struct EditEntrySheet: View {
                                     .foregroundColor(.dietCokeCharcoal)
 
                                 if let edition = entry.specialEdition {
-                                    Text(edition.rawValue)
+                                    Text(edition.displayName)
                                         .font(.caption2)
                                         .fontWeight(.semibold)
                                         .foregroundColor(edition.toBadge().rarity.color)

@@ -464,7 +464,7 @@ private fun EditionPicker(selected: SpecialEdition?, onSelect: (SpecialEdition?)
                 FilterChip(
                     selected = selected == e,
                     onClick = { onSelect(if (selected == e) null else e) },
-                    label = { Text(e.raw) },
+                    label = { Text(e.displayName) },
                     leadingIcon = { Icon(symbolIcon(e.icon), null, Modifier.size(16.dp), tint = Color(e.rarity.color)) },
                 )
             }

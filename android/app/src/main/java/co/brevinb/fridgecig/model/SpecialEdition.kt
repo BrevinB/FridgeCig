@@ -56,7 +56,7 @@ enum class SpecialEdition(
     CHERRY_FLOAT("Cherry Float", SpecialEditionCategory.DIET_COKE_FLAVORS, "mug.fill", BadgeRarity.RARE,
         "Enjoyed the creamy Cherry Float"),
     RETRO_LIME("Retro Lime", SpecialEditionCategory.DIET_COKE_FLAVORS, "clock.badge.checkmark.fill", BadgeRarity.RARE,
-        "Sipped the vintage Retro Lime"),
+        "Sipped the returning classic, Diet Coke Lime"),
     ORANGE_CREAM("Orange Cream", SpecialEditionCategory.DIET_COKE_FLAVORS, "sun.horizon.fill", BadgeRarity.RARE,
         "Went nostalgic with an Orange Cream"),
 
@@ -82,13 +82,22 @@ enum class SpecialEdition(
     OREO("Oreo", SpecialEditionCategory.COKE_CREATIONS, "circle.circle.fill", BadgeRarity.EPIC,
         "Enjoyed the cookie-inspired Oreo collab");
 
+    /**
+     * Name shown in the UI. [raw] is what's saved, synced and used for the badge id,
+     * so fix a name here rather than changing the raw value.
+     */
+    val displayName: String get() = when (this) {
+        RETRO_LIME -> "Diet Coke Lime"
+        else -> raw
+    }
+
     /** Same id scheme as iOS: `special_` + lowercased raw value with spaces as underscores. */
     val badgeId: String get() = "special_" + raw.lowercase().replace(" ", "_")
 
     fun toBadge(): Badge = Badge(
         id = badgeId,
         type = BadgeType.SPECIAL,
-        title = raw,
+        title = displayName,
         description = badgeDescription,
         icon = icon,
         rarity = rarity,

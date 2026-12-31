@@ -336,7 +336,7 @@ struct HistoryRowView: View {
     private var accessibilityDescription: String {
         var parts = ["\(entry.type.displayName)", "\(entry.brand.shortName)", Volume.drinkSpoken(entry.ounces), "at \(entry.formattedTime)"]
         if let edition = entry.specialEdition {
-            parts.insert("\(edition.rawValue) special edition", at: 1)
+            parts.insert("\(edition.displayName) special edition", at: 1)
         }
         if let note = entry.note, !note.isEmpty {
             parts.append("note: \(note)")
@@ -376,7 +376,7 @@ struct HistoryRowView: View {
                         .clipShape(Capsule())
 
                     if let edition = entry.specialEdition {
-                        Text(edition.rawValue)
+                        Text(edition.displayName)
                             .font(.caption2)
                             .fontWeight(.semibold)
                             .foregroundColor(edition.toBadge().rarity.color)

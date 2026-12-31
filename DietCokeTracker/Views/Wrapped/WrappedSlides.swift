@@ -432,7 +432,7 @@ struct WrappedSlideView: View {
 
                 WrappedFlowLayout(spacing: 8) {
                     ForEach(wrapped.specialEditions.prefix(6)) { item in
-                        Label(item.edition.rawValue, systemImage: item.edition.icon)
+                        Label(item.edition.displayName, systemImage: item.edition.icon)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                             .padding(.horizontal, 12)
@@ -443,7 +443,7 @@ struct WrappedSlideView: View {
                 .wrappedReveal(2)
 
                 if let favorite = wrapped.specialEditions.first, favorite.count > 1 {
-                    Text("\(favorite.edition.rawValue) was the one you kept coming back to, \(favorite.count) times.")
+                    Text("\(favorite.edition.displayName) was the one you kept coming back to, \(favorite.count) times.")
                         .font(.headline)
                         .foregroundStyle(p.secondary)
                         .wrappedReveal(3)

@@ -22,7 +22,7 @@ struct SpecialEditionSection: View {
                     Spacer()
 
                     if let selected = selectedSpecialEdition {
-                        Text(selected.rawValue)
+                        Text(selected.displayName)
                             .font(.caption)
                             .foregroundColor(selected.rarity.color)
                             .lineLimit(1)
@@ -111,7 +111,7 @@ struct SpecialEditionCategorySection: View {
                         Spacer()
 
                         if hasSelection, let selected = selectedSpecialEdition {
-                            Text(selected.rawValue)
+                            Text(selected.displayName)
                                 .font(.caption2)
                                 .foregroundColor(selected.rarity.color)
                                 .lineLimit(1)
@@ -178,7 +178,7 @@ struct SpecialEditionCell: View {
                     .foregroundColor(isSelected ? .white : badge.rarity.color)
                     .accessibilityHidden(true)
 
-                Text(edition.rawValue)
+                Text(edition.displayName)
                     .font(.caption2)
                     .fontWeight(.medium)
                     .foregroundColor(isSelected ? .white : .primary)
@@ -195,7 +195,7 @@ struct SpecialEditionCell: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(edition.rawValue) special edition")
+        .accessibilityLabel("\(edition.displayName) special edition")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

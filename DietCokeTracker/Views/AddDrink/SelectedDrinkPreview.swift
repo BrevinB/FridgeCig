@@ -122,7 +122,7 @@ struct SelectedDrinkPreview: View {
                     HStack(spacing: 4) {
                         Image(systemName: "star.fill")
                             .font(.caption2)
-                        Text(edition.rawValue)
+                        Text(edition.displayName)
                             .font(.caption)
                             .fontWeight(.semibold)
                     }

@@ -35,6 +35,7 @@ struct DrinkCatalogView: View {
         for category in SpecialEditionCategory.allCases {
             let editions = SpecialEdition.editions(for: category).filter {
                 searchText.isEmpty ||
+                $0.displayName.localizedCaseInsensitiveContains(searchText) ||
                 $0.rawValue.localizedCaseInsensitiveContains(searchText) ||
                 category.rawValue.localizedCaseInsensitiveContains(searchText)
             }
@@ -307,7 +308,7 @@ private struct SpecialEditionCatalogRow: View {
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(edition.rawValue)
+                Text(edition.displayName)
                     .font(.body)
                     .fontWeight(.medium)
                     .foregroundColor(.dietCokeCharcoal)

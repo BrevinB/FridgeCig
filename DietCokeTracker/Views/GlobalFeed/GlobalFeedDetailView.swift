@@ -377,7 +377,7 @@ struct GlobalFeedDetailView: View {
                         Image(systemName: "sparkle")
                             .font(.system(size: 10))
                             .foregroundColor(.yellow)
-                        Text(edition)
+                        Text(SpecialEdition(rawValue: edition)?.displayName ?? edition)
                             .font(.caption)
                             .fontWeight(.medium)
                             .foregroundColor(.dietCokeCharcoal)

@@ -50,7 +50,7 @@ struct DrinkRowView: View {
                         .clipShape(Capsule())
 
                     if let edition = entry.specialEdition {
-                        Text(edition.rawValue)
+                        Text(edition.displayName)
                             .font(.caption2)
                             .fontWeight(.semibold)
                             .foregroundColor(edition.toBadge().rarity.color)

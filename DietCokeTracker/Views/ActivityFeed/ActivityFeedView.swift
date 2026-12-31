@@ -399,7 +399,7 @@ struct ActivityContent: View {
                                     HStack(spacing: 4) {
                                         if let editionRaw = activity.payload.drinkSpecialEdition,
                                            let edition = SpecialEdition(rawValue: editionRaw) {
-                                            Text(edition.rawValue)
+                                            Text(edition.displayName)
                                                 .font(.caption2.weight(.semibold))
                                                 .foregroundColor(edition.toBadge().rarity.color)
                                                 .padding(.horizontal, 6)

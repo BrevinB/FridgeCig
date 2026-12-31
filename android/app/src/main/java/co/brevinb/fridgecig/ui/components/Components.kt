@@ -97,7 +97,7 @@ fun DrinkRow(entry: DrinkEntry, metric: Boolean, showDate: Boolean = false, modi
             Text(entry.type.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             val details = buildList {
                 add(if (entry.brand.isRegularCoke) "Regular Coke · didn't count" else entry.brand.shortName)
-                entry.specialEdition?.let { add(it.raw) }
+                entry.specialEdition?.let { add(it.displayName) }
                 entry.stateCode?.let { code -> StateCan.byCode[code]?.let { add(it.name) } }
             }.joinToString(" · ")
             Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

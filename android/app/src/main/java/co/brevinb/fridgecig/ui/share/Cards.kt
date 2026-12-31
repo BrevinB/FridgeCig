@@ -149,7 +149,7 @@ fun DrinkCard(entry: DrinkEntry, photo: File?, streak: Int, metric: Boolean, sty
         }
         Text(entry.brand.raw, color = style.text.copy(alpha = 0.85f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(entry.type.displayName, color = style.text, fontSize = 40.sp, fontWeight = FontWeight.Black, lineHeight = 44.sp)
-        entry.specialEdition?.let { Text(it.raw, color = style.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+        entry.specialEdition?.let { Text(it.displayName, color = style.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         entry.placeName?.let { Text("from $it", color = style.text.copy(alpha = 0.85f), fontSize = 16.sp) }
         entry.note?.let { Text("“$it”", color = style.text, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
         Spacer(Modifier.height(18.dp))

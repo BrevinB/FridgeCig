@@ -175,7 +175,7 @@ struct EntryShareLayout: View {
                         HStack(spacing: 8) {
                             Image(systemName: "sparkles")
                                 .foregroundColor(.yellow)
-                            Text(special.rawValue)
+                            Text(special.displayName)
                                 .foregroundColor(.white)
                         }
                         .font(.system(size: 22, weight: .semibold))
@@ -304,7 +304,7 @@ struct EntryShareLayout: View {
                 HStack(spacing: 14) {
                     Image(systemName: "sparkles")
                         .foregroundColor(.yellow)
-                    Text(special.rawValue)
+                    Text(special.displayName)
                         .foregroundColor(theme.primaryTextColor)
                 }
                 .font(.system(size: 36, weight: .semibold))

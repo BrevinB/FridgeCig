@@ -124,6 +124,15 @@ enum SpecialEdition: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Name shown in the UI. `rawValue` is what's saved, synced and used for the
+    /// badge ID, so fix a name here rather than changing the raw value.
+    var displayName: String {
+        switch self {
+        case .retroLime: return "Diet Coke Lime"
+        default: return rawValue
+        }
+    }
+
     var category: SpecialEditionCategory {
         switch self {
         case .fifa2026, .summerVibes, .holidaySeason, .retroEdition, .america250, .devilWearsPrada2,
@@ -216,7 +225,7 @@ enum SpecialEdition: String, Codable, CaseIterable, Identifiable {
         case .cherryFloat:
             return "Enjoyed the creamy Cherry Float"
         case .retroLime:
-            return "Sipped the vintage Retro Lime"
+            return "Sipped the returning classic, Diet Coke Lime"
         case .starlight:
             return "Experienced the cosmic Starlight edition"
         case .dreamworld:
@@ -258,7 +267,7 @@ enum SpecialEdition: String, Codable, CaseIterable, Identifiable {
         Badge(
             id: "special_\(self.rawValue.lowercased().replacingOccurrences(of: " ", with: "_"))",
             type: .special,
-            title: rawValue,
+            title: displayName,
             description: badgeDescription,
             icon: icon,
             rarity: rarity,
