@@ -256,6 +256,7 @@ W, H = 1080, 1920
 WHITE = (255, 255, 255)
 BRANDS = {"Diet Coke": "DC", "Diet Coke Caffeine Free": "DCCF", "Coke Zero": "CZ",
           "Coke Zero Caffeine Free": "CZCF", "Regular Coke": "RC"}
+EDITION_NAMES = {"Retro Lime": "Diet Coke Lime"}  # shown under a newer name than it is saved with
 RATINGS = {1: ("Flat", (142, 142, 147)), 2: ("Meh", (255, 149, 0)), 3: ("Decent", (0, 122, 255)),
            4: ("Crisp", (52, 199, 89)), 5: ("Transcendent", (255, 204, 0))}
 OUNCES = {"Mini Can": 7.5, "Regular Can": 12, "Glass Bottle": 12, "Glass with Ice": 12, "Tall Can": 16,
@@ -440,6 +441,7 @@ def make_card(photo_path, payload, when, username, logo, metric):
     left, right, pad, gap = 48, W - 48, 36, 24
     rating = RATINGS.get(payload.get("drinkRating"))
     edition = payload.get("drinkSpecialEdition")
+    edition = EDITION_NAMES.get(edition, edition)
     note_font = font("italic", 22, 500)
     note = wrap(f"\"{payload['drinkNote'].strip()}\"", note_font, right - left - pad * 2) \
         if (payload.get("drinkNote") or "").strip() else []
