@@ -10,6 +10,7 @@ struct HistoryView: View {
     @EnvironmentObject var themeManager: ThemeManager
     @State private var selectedDate = Date()
     @State private var showingDatePicker = false
+    @State private var showingPhotoExport = false
     @State private var groupedEntries: [(date: Date, entries: [DrinkEntry])] = []
     @Environment(\.colorScheme) private var colorScheme
 
@@ -29,11 +30,24 @@ struct HistoryView: View {
             .background(backgroundColor.ignoresSafeArea())
             .navigationTitle("History")
             .toolbar {
+                if store.allEntries.contains(where: \.hasPhoto) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showingPhotoExport = true
+                        } label: {
+                            Image(systemName: "square.and.arrow.down.on.square")
+                        }
+                        .accessibilityLabel("Export Photos")
+                    }
+                }
                 if showsDoneButton {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                     }
                 }
+            }
+            .sheet(isPresented: $showingPhotoExport) {
+                PhotoExportView()
             }
             .task(id: store.allEntries.count) {
                 groupedEntries = Self.buildGroupedEntries(from: store.allEntries)

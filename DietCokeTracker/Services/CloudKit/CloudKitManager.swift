@@ -56,8 +56,7 @@ class CloudKitManager: ObservableObject {
         query.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
 
         do {
-            let (results, _) = try await privateDatabase.records(matching: query, resultsLimit: 500)
-            return results.compactMap { try? $0.1.get() }
+            return try await fetchAllPagesFromPrivate(query)
         } catch let error as CKError where error.code == .unknownItem {
             // Schema doesn't exist yet
             return []
@@ -65,6 +64,17 @@ class CloudKitManager: ObservableObject {
             // Query not supported - try fetching without query using record zone changes
             return try await fetchAllFromPrivateZone(recordType: recordType)
         }
+    }
+
+    /// CloudKit returns a query's records a page at a time: keep going until there are no more.
+    private func fetchAllPagesFromPrivate(_ query: CKQuery, zoneID: CKRecordZone.ID? = nil) async throws -> [CKRecord] {
+        var page = try await privateDatabase.records(matching: query, inZoneWith: zoneID)
+        var records = page.matchResults.compactMap { try? $0.1.get() }
+        while let cursor = page.queryCursor {
+            page = try await privateDatabase.records(continuingMatchFrom: cursor)
+            records += page.matchResults.compactMap { try? $0.1.get() }
+        }
+        return records
     }
 
     /// Fetch all records of a type from the default zone using zone changes
@@ -76,10 +86,7 @@ class CloudKitManager: ObservableObject {
 
         do {
             // Try a simpler query approach
-            var allRecords: [CKRecord] = []
-            let (results, _) = try await privateDatabase.records(matching: query, inZoneWith: zoneID, resultsLimit: 500)
-            allRecords = results.compactMap { try? $0.1.get() }
-            return allRecords
+            return try await fetchAllPagesFromPrivate(query, zoneID: zoneID)
         } catch {
             // If all else fails, return empty (schema may not exist)
             AppLogger.cloudKit.error("Failed to fetch from private zone: \(error.localizedDescription)")

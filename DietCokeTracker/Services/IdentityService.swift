@@ -95,7 +95,7 @@ class IdentityService: ObservableObject {
             } else if let localIdentity = currentIdentity {
                 // Have local but not in cloud - sync up
                 do {
-                    try await saveIdentityToCloud(localIdentity)
+                    try await backUpIdentityIfSpace(localIdentity)
                     await fetchOrCreateProfile()
                 } catch {
                     // Failed to sync, but still use local
@@ -133,8 +133,8 @@ class IdentityService: ObservableObject {
 
     /// Creates a new identity and its public profile. Requires iCloud: a profile that
     /// only exists on the device shows a friend code nobody can look up, so creation
-    /// fails (and nothing is kept) unless both the private identity record and the
-    /// public UserProfile record are saved.
+    /// fails (and nothing is kept) unless the public UserProfile record is saved. The
+    /// private identity record is saved too, unless the person's iCloud storage is full.
     func createIdentity(displayName: String) async throws {
         error = nil
 
@@ -150,7 +150,7 @@ class IdentityService: ObservableObject {
         let identity = UserIdentity(displayName: displayName, friendCode: friendCode)
 
         do {
-            try await saveIdentityToCloud(identity)
+            try await backUpIdentityIfSpace(identity)
         } catch {
             AppLogger.identity.error("Identity save failed during creation: \(error.localizedDescription)")
             self.error = .saveFailed(error)
@@ -189,7 +189,7 @@ class IdentityService: ObservableObject {
         if cloudKitManager.isAvailable {
             if let recordID = identityRecordID {
                 let record = identity.toCKRecord(existingRecordID: recordID)
-                try await cloudKitManager.saveToPrivate(record)
+                try await ignoringFullStorage { try await cloudKitManager.saveToPrivate(record) }
             }
 
             // Update public profile too
@@ -213,7 +213,7 @@ class IdentityService: ObservableObject {
         if cloudKitManager.isAvailable {
             if let recordID = identityRecordID {
                 let record = identity.toCKRecord(existingRecordID: recordID)
-                try await cloudKitManager.saveToPrivate(record)
+                try await ignoringFullStorage { try await cloudKitManager.saveToPrivate(record) }
             }
 
             if var profile = currentProfile {
@@ -301,6 +301,21 @@ class IdentityService: ObservableObject {
         identityRecordID = record.recordID
     }
 
+    /// The private copy only restores the profile on a new phone, so a full iCloud must
+    /// not keep anyone off the leaderboard: public records don't use their storage.
+    /// When it is skipped, `initialize()` tries again at the next launch.
+    private func backUpIdentityIfSpace(_ identity: UserIdentity) async throws {
+        try await ignoringFullStorage { try await saveIdentityToCloud(identity) }
+    }
+
+    private func ignoringFullStorage(_ save: () async throws -> Void) async throws {
+        do {
+            try await save()
+        } catch let error as CKError where error.isStorageFull {
+            AppLogger.identity.notice("iCloud storage is full: identity not backed up")
+        }
+    }
+
     private func fetchOrCreateProfile() async {
         do {
             try await fetchOrCreateProfileThrowing()
@@ -352,3 +367,11 @@ class IdentityService: ObservableObject {
     }
 }
 
+private extension CKError {
+    /// The person's iCloud storage is full, reported directly or inside a partial failure.
+    var isStorageFull: Bool {
+        if code == .quotaExceeded { return true }
+        guard code == .partialFailure, let errors = partialErrorsByItemID?.values, !errors.isEmpty else { return false }
+        return errors.allSatisfy { ($0 as? CKError)?.code == .quotaExceeded }
+    }
+}

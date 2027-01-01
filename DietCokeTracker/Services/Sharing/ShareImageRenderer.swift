@@ -21,8 +21,9 @@ class ShareImageRenderer {
         render(view, size: format.size)
     }
 
-    /// Render any SwiftUI view to a UIImage at a specific size
-    func render<V: View>(_ view: V, size: CGSize) -> UIImage? {
+    /// Render any SwiftUI view to a UIImage at a specific size. `scale` is pixels per point,
+    /// the screen's by default.
+    func render<V: View>(_ view: V, size: CGSize, scale: CGFloat? = nil) -> UIImage? {
         let controller = UIHostingController(rootView: view)
         controller.view.bounds = CGRect(origin: .zero, size: size)
         controller.view.backgroundColor = .clear
@@ -31,7 +32,9 @@ class ShareImageRenderer {
         controller.view.setNeedsLayout()
         controller.view.layoutIfNeeded()
 
-        let renderer = UIGraphicsImageRenderer(size: size)
+        let rendererFormat = UIGraphicsImageRendererFormat.preferred()
+        if let scale { rendererFormat.scale = scale }
+        let renderer = UIGraphicsImageRenderer(size: size, format: rendererFormat)
         return renderer.image { _ in
             controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
         }
@@ -48,10 +51,11 @@ class ShareImageRenderer {
     func renderShareableContent(
         _ content: any ShareableContent,
         customization: ShareCustomization,
-        backgroundPhoto: UIImage? = nil
+        backgroundPhoto: UIImage? = nil,
+        scale: CGFloat? = nil
     ) -> UIImage? {
         let view = ShareCardView(content: content, customization: customization, backgroundPhoto: backgroundPhoto)
-        return render(view, format: customization.format)
+        return render(view, size: customization.format.size, scale: scale)
     }
 
     // MARK: - Batch Rendering

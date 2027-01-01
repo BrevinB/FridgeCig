@@ -1,2 +1,7 @@
 # Marketing content: local only. The Instagram scheduler reads it from disk.
 /screenshots/marketing/
+
+# scripts/export_my_photos.py: private key, venv and exported photos
+eckey.pem
+cardenv/
+FridgeCigPhotos/
